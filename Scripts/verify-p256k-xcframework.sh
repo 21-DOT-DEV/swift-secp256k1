@@ -9,7 +9,8 @@
 #   consumers: Tests/XCFrameworkTests runs on macOS and builds+links for each platform
 #   against only the shipped interfaces (no libsecp256k1 module) — catches a leaked C
 #   import, a hollow or missing slice, and a missing standard arch — then runs on an
-#   iOS Simulator when that slice is archived, catching a slice that links but misbehaves.
+#   iOS and a tvOS Simulator when those slices are archived, catching a slice that links
+#   but misbehaves.
 # Exit: 0 pass · 1 detected defect or usage · tool failures keep their own code.
 set -euo pipefail
 
@@ -18,10 +19,24 @@ shift
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 WORKDIR=$(mktemp -d)
-# Set only for a simulator that was Shutdown when picked; any other state may belong to someone else.
-booted_sim=''
+# Only simulators that were Shutdown when picked; any other state may belong to someone else.
+booted_sims=()
+# Shut down a simulator this run booted and stop tracking it; one still up stays tracked for the trap.
+release_simulator() {
+    local s kept=()
+    for s in ${booted_sims[@]+"${booted_sims[@]}"}; do
+        [[ "$s" == "$1" ]] || kept+=("$s")
+    done
+    ((${#kept[@]} < ${#booted_sims[@]})) || return 0
+    xcrun simctl shutdown "$1" >/dev/null 2>&1 || return 0
+    booted_sims=(${kept[@]+"${kept[@]}"})
+}
 cleanup() {
-    [[ -z "$booted_sim" ]] || xcrun simctl shutdown "$booted_sim" >/dev/null 2>&1 || true
+    local sim
+    # ${a[@]+...} keeps an empty array legal under set -u on bash 3.2 (macOS /bin/bash).
+    for sim in ${booted_sims[@]+"${booted_sims[@]}"}; do
+        xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true
+    done
     rm -rf "$WORKDIR"
 }
 trap cleanup EXIT
@@ -68,69 +83,137 @@ for dest in "$@"; do
     xcodebuild build-for-testing -scheme "$scheme" -destination "generic/platform=$dest" -derivedDataPath "$WORKDIR/dd" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO -quiet
 done
 
-# build-for-testing proves the simulator slice links, not that it runs; no eligible iPhone fails the gate.
-# Newest iOS runtime whose major.minor ≤ the active SDK's (never one for a newer Xcode than the pin), compared
-# numerically; single-device-type runtimes are skipped by type count because their IDs can look general (iOS-27-1).
-if [[ " $* " == *" iOS Simulator "* ]]; then
-    command -v jq >/dev/null || die "jq is required to select and judge the iOS Simulator run"
-    sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
-    sims=$(xcrun simctl list --json)
-    pick=$(jq -r --arg sdk "$sdk" '
-        def ver: split(".") | map(tonumber);
-        def major_minor: (. + [0, 0])[:2];
-        ($sdk | ver | major_minor) as $cap | .devices as $devices
-        | [.runtimes[] as $r
-           | select($r.platform == "iOS" and $r.isAvailable and ($r.supportedDeviceTypes | length) > 1)
-           | ($r.version | ver) as $v | select(($v | major_minor) <= $cap)
-           | ($devices[$r.identifier] // [])[] | select(.isAvailable and (.name | startswith("iPhone")))
-           | {v: $v, version: $r.version, udid, state: (.state | gsub(" "; "_")), name}]
-        | max_by(.v) // empty | "\(.udid) \(.state) \(.name), iOS \(.version)"' <<<"$sims") || pick=''
-    if [[ -z "$pick" ]]; then
-        echo "iOS runtimes and devices simctl reported:" >&2
-        jq -r 'def err: if .availabilityError then " (\(.availabilityError))" else "" end;
-            def rt: ltrimstr("com.apple.CoreSimulator.SimRuntime.");
-            (.runtimes[]? | select(.platform == "iOS")
-             | "  runtime \(.identifier | rt) \(.version) available=\(.isAvailable) device_types=\(.supportedDeviceTypes | length)\(err)"),
-            (.devices // {} | to_entries[] | select(.key | contains("SimRuntime.iOS-")) | (.key | rt) as $rt
-             | .value[] | "  device \($rt) \(.name) \(.state) available=\(.isAvailable)\(err)")' <<<"$sims" >&2 || true
-        die "iOS Simulator slice archived but no available iPhone simulator on an iOS runtime ≤ the $sdk SDK"
-    fi
-    read -r sim state label <<<"$pick"
-    if [[ "$state" == Shutdown ]]; then
-        booted_sim=$sim
-    fi
-    echo "consumer test: iOS Simulator ($label)"
+# How the bundle records a run that failed before any test code ran: an xctest process error (testName) whose text
+# says the runner never connected or the device couldn't be prepared (failureText). Update if Xcode rewords them.
+xctest_fault_name='^xctest( \([0-9]+\))? encountered an error$'
+xctest_fault_text='before establishing connection|Failed to establish communication with the test runner|Failed to prepare device'
+# Runs per leg while every failure is such a fault: on the 20261123 xcode-27 image one VM in ten hit two in a row.
+max_attempts=3
+# A runtime disk image CoreSimulator is deleting or copying takes its runtime out of `simctl list` for 20–40 s;
+# wait out that window before each selection, up to this cap, polling at this interval (seconds).
+settle_limit=120
+settle_poll=5
 
+# settle_runtime_images <SDK name>
+settle_runtime_images() {
+    local waited=0
+    while xcrun simctl runtime list -j 2>/dev/null | jq -e --arg p "com.apple.platform.$1" '
+        any(.[]; .platformIdentifier == $p and ((.state // "Ready") | . != "Ready" and (startswith("Unusable") | not)))' >/dev/null; do
+        if ((waited >= settle_limit)); then
+            echo "warning: $1 runtime images still re-staging after ${settle_limit}s; continuing" >&2
+            return 0
+        fi
+        sleep "$settle_poll"
+        waited=$((waited + settle_poll))
+    done
+    ((waited == 0)) || echo "waited ${waited}s for $1 runtime images to settle"
+}
+
+# build-for-testing proves a simulator slice links, not that it runs; no eligible device fails the gate.
+# Newest runtime whose major.minor ≤ the active SDK's (never one for a newer Xcode than the pin), compared
+# numerically; single-device-type runtimes are skipped by type count because their IDs can look general (iOS-27-1).
+# A non-empty <runtime version> pins a retry to the runtime the first run used.
+# Sets sim, state, version and label in the caller and tracks a Shutdown pick in booted_sims.
+# select_simulator <simctl platform> <device name prefix> <SDK name> <archive destination> <runtime version>
+select_simulator() {
+    local platform=$1 prefix=$2 sdk_name=$3 dest=$4 pin=$5
+    local sdk rescan sims pick
+    sdk=$(xcrun --sdk "$sdk_name" --show-sdk-version)
+    for rescan in 0 1; do
+        settle_runtime_images "$sdk_name"
+        sims=$(xcrun simctl list --json)
+        pick=$(jq -r --arg sdk "$sdk" --arg platform "$platform" --arg prefix "$prefix" --arg pin "$pin" '
+            def ver: split(".") | map(tonumber);
+            def major_minor: (. + [0, 0])[:2];
+            ($sdk | ver | major_minor) as $cap | .devices as $devices
+            | [.runtimes[] as $r
+               | select($r.platform == $platform and $r.isAvailable and ($r.supportedDeviceTypes | length) > 1)
+               | select($pin == "" or $r.version == $pin)
+               | ($r.version | ver) as $v | select(($v | major_minor) <= $cap)
+               | ($devices[$r.identifier] // [])[] | select(.isAvailable and (.name | startswith($prefix)))
+               | {v: $v, version: $r.version, udid, state: (.state | gsub(" "; "_")), name}]
+            | max_by(.v) // empty | "\(.udid) \(.state) \(.version) \(.name), \($platform) \(.version)"' <<<"$sims") || pick=''
+        [[ -z "$pick" && $rescan == 0 && -n "${CI:-}" ]] || break
+        # On CI only: a runtime whose disk image was re-staged can stay unlisted until remounted, and the scan can
+        # register images a developer's machine meant to discard.
+        echo "warning: no eligible $prefix simulator listed; rescanning runtime images once" >&2
+        xcrun simctl runtime scan-and-mount >&2 || true
+    done
+    if [[ -z "$pick" ]]; then
+        echo "$platform runtimes and devices simctl reported:" >&2
+        jq -r --arg platform "$platform" 'def err: if .availabilityError then " (\(.availabilityError))" else "" end;
+            def rt: ltrimstr("com.apple.CoreSimulator.SimRuntime.");
+            [(.runtimes[]? | select(.platform == $platform)
+              | "  runtime \(.identifier | rt) \(.version) available=\(.isAvailable) device_types=\(.supportedDeviceTypes | length)\(err)"),
+             (.devices // {} | to_entries[] | select(.key | contains("SimRuntime.\($platform)-")) | (.key | rt) as $rt
+              | .value[] | "  device \($rt) \(.name) \(.state) available=\(.isAvailable)\(err)")]
+            | if length == 0 then "  (none)" else .[] end' <<<"$sims" >&2 || true
+        die "$dest slice archived but no available $prefix simulator on any $platform runtime ${pin:-≤ the $sdk SDK}"
+    fi
+    read -r sim state version label <<<"$pick"
+    if [[ "$state" == Shutdown ]]; then
+        booted_sims+=("$sim")
+    fi
+}
+
+run_simulator_leg() {
+    local dest=$1 platform=$2 sdk_name=$3 prefix=$4
+    local sim state version label pin='' result attempt rc summary fault
+    command -v jq >/dev/null || die "jq is required to select and judge the simulator runs"
     # -collect-test-diagnostics never: skip the simulator sysdiagnose a failing test otherwise waits on.
-    result="$WORKDIR/ios-simulator.xcresult"
-    # Xcode's failureText when the runner never connects — the bundle's only marker of that state; update if Xcode rewords it.
-    runner_hang_text='hung before establishing connection'
-    for attempt in 1 2; do
+    result="$WORKDIR/$platform-simulator.xcresult"
+    for ((attempt = 1; ; attempt++)); do
+        select_simulator "$platform" "$prefix" "$sdk_name" "$dest" "$pin"
+        pin=$version
+        echo "consumer test: $dest ($label)"
         rm -rf "$result"
         rc=0
-        xcodebuild test-without-building -scheme "$scheme" -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$WORKDIR/dd" -resultBundlePath "$result" -collect-test-diagnostics never -quiet || rc=$?
+        xcodebuild test-without-building -scheme "$scheme" -destination "platform=$dest,id=$sim" -derivedDataPath "$WORKDIR/dd" -resultBundlePath "$result" -collect-test-diagnostics never -quiet || rc=$?
 
         # The bundle is the only record of failure text: -quiet hides it and $WORKDIR is deleted on exit.
         summary=$(xcrun xcresulttool get test-results summary --path "$result" --compact) || {
-            echo "warning: could not read the iOS Simulator result bundle summary" >&2
+            echo "warning: could not read the $dest result bundle summary" >&2
             summary='{}'
         }
         ((rc != 0)) || break
         jq -r '.testFailures[]? | "failure: \(.testName // "?"): \(.failureText // "" | gsub("\n"; "\n    "))"' <<<"$summary" >&2 || true
-        # A runner that never connects is a simulator fault seen on fresh CI VMs, not a test verdict: retry it once,
-        # but only when that is every recorded failure, so a real test failure can't be retried into a pass.
-        if ((attempt == 1)) && jq -e --arg hang "$runner_hang_text" '[.testFailures[]?.failureText // ""] | length > 0 and all(contains($hang))' <<<"$summary" >/dev/null; then
-            echo "warning: iOS Simulator test runner never connected; retrying once" >&2
+        # A run that failed before any test code ran is a simulator fault seen on fresh CI VMs, not a verdict: retry it,
+        # but only when every recorded failure is one, so a real test failure can't be retried into a pass.
+        fault=no
+        jq -e --arg name "$xctest_fault_name" --arg text "$xctest_fault_text" '(.passedTests // 0) == 0
+            and ([.testFailures[]?] | length > 0 and all(.[]; (.testName // "" | test($name)) and (.failureText // "" | test($text))))' \
+            <<<"$summary" >/dev/null && fault=yes
+        if [[ $fault == yes ]] && ((attempt < max_attempts)); then
+            echo "warning: $dest test run failed before any test ran; retrying (run $((attempt + 1)) of $max_attempts)" >&2
+            # Reboot fresh and re-pick on the same runtime: the fault can leave this device half-booted.
+            release_simulator "$sim"
+        elif [[ $fault == yes ]]; then
+            echo "error: $dest consumer test failed before any test ran on all $max_attempts runs (xcodebuild exit $rc)" >&2
+            exit "$rc"
         else
-            echo "error: iOS Simulator consumer test failed (xcodebuild exit $rc)" >&2
+            echo "error: $dest consumer test failed (xcodebuild exit $rc)" >&2
             exit "$rc"
         fi
     done
 
     # xcodebuild exits 0 when no Swift Testing test ran, so require ≥1 passing test from the bundle.
     jq -e '.result == "Passed" and .passedTests > 0 and .failedTests == 0' <<<"$summary" >/dev/null ||
-        die "iOS Simulator run reported no passing test: $(jq -c '{result, totalTestCount, passedTests, failedTests}' <<<"$summary")"
-    echo "consumer test: iOS Simulator passed $(jq -r '.passedTests' <<<"$summary") test(s)"
-fi
+        die "$dest run reported no passing test: $(jq -c '{result, totalTestCount, passedTests, failedTests}' <<<"$summary")"
+    echo "consumer test: $dest passed $(jq -r '.passedTests' <<<"$summary") test(s)"
+    # Free a simulator this leg booted before the next leg boots its own.
+    release_simulator "$sim"
+}
+
+# archive destination | simctl platform | SDK name | device name prefix
+simulator_legs=(
+    "iOS Simulator|iOS|iphonesimulator|iPhone"
+    "tvOS Simulator|tvOS|appletvsimulator|Apple TV"
+)
+for leg in "${simulator_legs[@]}"; do
+    IFS='|' read -r dest platform sdk_name prefix <<<"$leg"
+    if [[ " $* " == *" $dest "* ]]; then
+        run_simulator_leg "$dest" "$platform" "$sdk_name" "$prefix"
+    fi
+done
 
 echo "verified: ${#bins[@]} binaries — exports allowlisted, consumer builds passed, consumer tests ran"
