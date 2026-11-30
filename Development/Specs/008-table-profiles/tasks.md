@@ -1,4 +1,4 @@
-# Tasks — 006 · table profiles
+# Tasks — 008 · table profiles
 
 Ordered work for [the plan](./plan.md); measured evidence in
 [research.md](./research.md). Tasks decompose as one review slice per

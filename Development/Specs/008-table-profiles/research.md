@@ -1,4 +1,4 @@
-# Research — 006 · table profiles
+# Research — 008 · table profiles
 
 Measured and external evidence behind the plan. Benchmarks: upstream v0.7.1
 sources under CMake, Release `-O2`, arm64 macOS, AppleClang 21, ~3,000

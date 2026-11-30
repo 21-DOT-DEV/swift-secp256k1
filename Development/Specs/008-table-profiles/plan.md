@@ -1,5 +1,5 @@
 ---
-feature: 006
+feature: 008
 title: Consumer-selectable libsecp256k1 table profiles via package traits
 phase: null
 status: In Progress

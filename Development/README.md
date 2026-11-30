@@ -120,3 +120,22 @@ set.
 Each plan's state lives in one place: the `status` field in its YAML
 frontmatter (`Planned`, `In Progress`, `Implemented`). The index table in
 `Specs/README.md` is generated from those fields, so the two cannot disagree.
+
+## Numbers
+
+Spec numbers form one sequence shared across branches, and decision-record
+numbers form another — the two kinds are independent counters (a spec 008 and
+an ADR 0008 coexist), and every rule in this section applies within each
+kind's own sequence. Two branches that each take "the next number" of a kind
+take the same one. Allocate against the fetched trunk, not the local tree:
+one past the highest number of that kind on the branch *and* on `origin/main`
+— fetch first. Never reuse a number whose spec was pruned on completion, and
+never plant a placeholder to claim one — a reservation marker edits the same
+sequence and collides the same way. When a collision still escapes — both
+sides allocated while the number was genuinely free everywhere — the branch
+that merges second renumbers: for a spec, the directory, `feature`
+frontmatter, and titles; for a decision record, the file name, `adr`
+frontmatter, and title — plus every repo-wide reference either way — then
+regenerate the indexes with the `plans` tool. Main never renumbers; its
+numbers are published the moment they merge. The `plans --check` gate is the
+tripwire that makes this an expected merge step rather than a surprise.
