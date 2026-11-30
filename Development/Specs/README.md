@@ -48,5 +48,7 @@ disagree. Do not hand-edit it.
 | 002 | Replace git-subtree vendoring with vendir, deleting Vendor/ and the subtree tooling | — | Implemented | [plan.md](002-vendir-migration/plan.md) |
 | 003 | Remove the ZKP products and fold shared sources into P256K, retiring the build plugin | — | Implemented | [plan.md](003-zkp-removal/plan.md) |
 | 004 | Audit-hardening wave — Schnorr signing redesign, verify-after-sign, BIP-327 MuSig conformance, and CI assurance | — | Planned | [plan.md](004-audit-hardening/plan.md) |
-| 006 | Non-throwing signing and key generation, plus a fail-closed one-shot verifier | — | Planned | [plan.md](006-nonthrowing-overloads/plan.md) |
+| 005 | Remove `format:` parameters — representations at the boundary, points inside | — | Planned | [plan.md](005-format-removal/plan.md) |
+| 006 | Consumer-selectable libsecp256k1 table profiles via package traits | — | In Progress | [plan.md](006-table-profiles/plan.md) |
+| 007 | Non-throwing signing and key generation, plus a fail-closed one-shot verifier | — | Planned | [plan.md](007-nonthrowing-overloads/plan.md) |
 <!-- END GENERATED INDEX -->

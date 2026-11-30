@@ -16,6 +16,7 @@ Swift cryptography library for Bitcoin and Nostr. ECDSA, Schnorr Signatures, Ell
 - [Features](#features)
 - [Installation](#installation)
 - [Package Traits](#package-traits)
+- [Lookup Table Profiles](#lookup-table-profiles)
 - [Swift Versions](#swift-versions)
 - [Usage Examples](#usage-examples)
 - [Security](#security)
@@ -54,6 +55,37 @@ Using CocoaPods or evaluating in a playground first? See [Getting Started](https
 ## Package Traits
 
 This package uses [SE-0450 Package Traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md) (Swift 6.1+) for module selection. The defaults — `ecdh`, `musig`, `recovery`, `schnorrsig` — cover most use cases. To opt into other modules (`ellswift`, `uint256`), see [Choosing modules with package traits](https://docs.21.dev/documentation/p256k/gettingstarted#Choosing-modules-with-package-traits) in Getting Started.
+
+## Lookup Table Profiles
+
+The underlying C library precomputes read-only multiplication tables that trade binary size against cryptographic operation speed. Three curated configurations — table *profiles* — are supported:
+
+| Profile | Lookup tables | Speed | How to get it |
+|---|---|---|---|
+| small | ~10 KiB | baseline | automatic — the default on every platform |
+| `performanceTables` | ~1.1 MiB | ~7–9% faster signing/verification | opt-in trait |
+| `liteTables` | ~2.5 KiB | ~12% slower verification; signing unaffected | opt-in trait |
+
+Speed figures are medians measured with upstream libsecp256k1's own `bench` binary, compiled with each profile's exact macro configuration on Apple silicon — they are relative comparisons, not absolute promises for your hardware.
+
+The default changed in this release: consumers previously carried roughly **1 MiB** of tables. Key formats, signature formats, and the API are identical across profiles — only binary size and operation speed differ.
+
+To opt into a profile, add one trait name to the dependency **while keeping `.defaults`** — a trait set *replaces* the default traits rather than adding to them, and dropping `.defaults` omits the `ecdh`/`musig`/`recovery`/`schnorrsig` modules from the C build — on Swift 6.4+ toolchains the failure surfaces as undefined-symbol link errors rather than a compile error (on 6.1–6.3 command-line builds the missing modules surface as compile errors in your code instead):
+
+```swift
+.package(
+    url: "https://github.com/21-DOT-DEV/swift-secp256k1",
+    .upToNextMinor(from: "0.25.1"),
+    traits: [.defaults, "performanceTables"]
+)
+```
+
+Two rules:
+
+- **Profiles are application-level decisions.** Intermediate libraries should depend plainly and never name a table profile — traits merge across the dependency graph, so a library's choice would be forced onto every application downstream.
+- **When both profiles are enabled, `liteTables` wins** — documented precedence, not an error. Size is the harder constraint of the pair: an oversized binary can make a product undeployable, where slower verification is only degradation. Tooling that enables every trait at once (documentation symbol-graph extraction does exactly this) keeps working. Opting into either profile redefines the table macros after the built-in defaults — last-one-wins, so compilers may emit macro-redefinition warnings; they are expected and harmless for ordinary builds — but consumers who build with warnings-as-errors cannot opt into a profile, a documented limitation of the last-one-wins override mechanism.
+
+Consumers of the prebuilt `P256K.xcframework` (CocoaPods or manual download) receive the small profile; the tables are fixed inside the binary and cannot be changed with traits. Details: [ADR 0009](Development/ADRs/0009-libsecp256k1-table-profiles-small-default-with-trait-opt-ins.md).
 
 ## Swift Versions
 

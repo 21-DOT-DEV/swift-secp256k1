@@ -76,7 +76,7 @@ To opt into additional modules, pass `traits:` in your dependency declaration:
 .package(
     url: "https://github.com/21-DOT-DEV/swift-secp256k1",
     .upToNextMinor(from: "0.25.1"),
-    traits: ["ellswift", "uint256"]
+    traits: [.defaults, "ellswift", "uint256"]
 ),
 ```
 
@@ -84,7 +84,21 @@ Two modules remain opt-in: the `ellswift` trait compiles upstream's ElligatorSwi
 
 > Warning: A `zkp` bundle trait enabling zero-knowledge-proof modules shipped through the 0.23.x series and was removed with the `ZKP` and `libsecp256k1_zkp` products. `0.23.x` receives no security fixes — pin it only until a dedicated zkp package ships ([SECURITY.md][security]). If resolution fails on `traits: ["zkp"]` in an existing manifest, remove the trait — or, if you use the zkp-only modules, pin `exact: "0.23.2"` and keep `traits: ["zkp"]` (the trait still exists there and compiles those modules under `swift build`).
 
-> Note: Xcode does not currently resolve trait conditions for Swift settings; all optional modules compile when building in Xcode. Trait selection is enforced when building with `swift build` from the command line.
+> Note: Xcode does not currently resolve trait conditions for Swift settings, and Swift 6.4+ toolchains define the `Xcode` compilation condition even in command-line `swift build` — so there the Swift sources compile every module regardless of trait state, while in command-line builds the C library follows trait selection exactly — whether Xcode honors an explicit profile-trait choice is unverified. If the two disagree, the failure surfaces as linker errors about missing `secp256k1_*` functions rather than a compile error. On Swift 6.1–6.3 command-line builds the condition is absent, so the Swift sources follow trait selection as well and a missing trait surfaces at compile time instead.
+
+### Choosing lookup table profiles
+
+The underlying C library precomputes read-only multiplication tables that trade binary size against operation speed. Three curated profiles exist: the **small** profile (~10 KiB of tables) is the default on every platform and is not a trait; the `performanceTables` trait (~1.1 MiB, ~7–9% faster signing and verification) and the `liteTables` trait (~2.5 KiB, ~12% slower verification with signing unaffected) are opt-ins. Key formats, signature formats, and the API do not change across profiles. Opting into either profile relies on last-one-wins macro redefinition, so the C build log may show redefinition warnings — harmless in ordinary builds, but consumers building with warnings-as-errors cannot opt in.
+
+```swift
+.package(
+    url: "https://github.com/21-DOT-DEV/swift-secp256k1",
+    .upToNextMinor(from: "0.25.1"),
+    traits: [.defaults, "performanceTables"]
+),
+```
+
+- When both profiles are enabled, `liteTables` wins by documented precedence — size is the harder constraint. Opting into either profile may produce harmless macro-redefinition warnings.
 
 ### Alternative installation methods
 

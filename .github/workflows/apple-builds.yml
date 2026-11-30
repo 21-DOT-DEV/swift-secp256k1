@@ -59,6 +59,14 @@ jobs:
             -scheme swift-secp256k1-Package \
             -destination generic/platform=visionOS
 
+  table-profiles:
+    name: Table Profiles
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify compiled table sizes per trait combination
+        run: Scripts/verify-table-profiles.sh
+
   docc:
     name: DocC Validation
     runs-on: macos-26
