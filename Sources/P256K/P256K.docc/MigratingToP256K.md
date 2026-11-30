@@ -71,7 +71,7 @@ Most migrations need no package traits — the default set (`ecdh`, `musig`, `re
 .package(
     url: "https://github.com/21-DOT-DEV/swift-secp256k1",
     exact: "0.25.1",
-    traits: ["ellswift", "uint256"]   // optional modules; most migrations need neither
+    traits: [.defaults, "ellswift", "uint256"]   // optional modules; most migrations need neither
 ),
 ```
 

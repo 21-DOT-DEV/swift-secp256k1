@@ -2,6 +2,21 @@
 
 import PackageDescription
 
+/// Ordered table-profile compile definitions per opt-in trait.
+///
+/// Ordering is load-bearing and CI-verified: these definitions are appended
+/// after the unconditional small-profile `baseSettings`, and command-line
+/// macro redefinition is last-wins, so an explicit profile silently overrides
+/// the default even when transitive dependencies re-enable default traits.
+/// When both are enabled, `liteTables` wins by documented precedence — its
+/// defines come last, and macro redefinition is last-wins. Precedence rather
+/// than a compile error because documentation symbol-graph extraction enables
+/// every trait (ADR 0009).
+let tableProfiles: [(trait: String, defines: [(String, String)])] = [
+    ("performanceTables", [("ECMULT_WINDOW_SIZE", "15"), ("COMB_BLOCKS", "43"), ("COMB_TEETH", "6")]),
+    ("liteTables", [("ECMULT_WINDOW_SIZE", "4"), ("COMB_BLOCKS", "2"), ("COMB_TEETH", "5")])
+]
+
 let moduleDefines: [(trait: String, define: String)] = [
     ("ecdh", "ENABLE_MODULE_ECDH"),
     ("ellswift", "ENABLE_MODULE_ELLSWIFT"),
@@ -25,7 +40,15 @@ let package = Package(
         .trait(name: "recovery"),
         .trait(name: "schnorrsig"),
         .trait(name: "musig", enabledTraits: ["schnorrsig"]),
-        .trait(name: "uint256")
+        .trait(name: "uint256"),
+        .trait(
+            name: "performanceTables",
+            description: "Desktop-performance lookup tables (~1.1 MiB total: window-15 verification tables, 86 KiB signing table). Application-level opt-in — see README."
+        ),
+        .trait(
+            name: "liteTables",
+            description: "Extra-small embedded lookup tables (~2.5 KiB total: window-4 verification tables, 2 KiB signing table). Application-level opt-in — see README."
+        )
     ],
     dependencies: Package.Dependency.developmentDependencies,
     targets: [
@@ -44,6 +67,7 @@ let package = Package(
             exclude: ["COPYING"],
             cSettings: PackageDescription.CSetting.baseSettings
                 + PackageDescription.CSetting.moduleSettings
+                + PackageDescription.CSetting.profileSettings
         ),
         .testTarget(
             name: "libsecp256k1BindingsTests",
@@ -81,11 +105,24 @@ extension Package.Dependency {
 
 extension PackageDescription.CSetting {
     /// Basic config values that are universal and require no dependencies.
+    ///
+    /// The small mobile-first table profile is unconditional and deliberately
+    /// not a trait: upstream v0.7.1 ignores the retired `ECMULT_GEN_PREC_BITS`,
+    /// and its nothing-specified fallback (window 15, comb 11/6 — ~1 MiB of
+    /// tables) is an accident, not an operating point. Opt-in profiles in
+    /// `tableProfiles` override these values by ordering.
     static let baseSettings: [Self] = [
-        .define("ECMULT_GEN_PREC_BITS", to: "4"),
-        .define("ECMULT_WINDOW_SIZE", to: "15"),
+        .define("ECMULT_WINDOW_SIZE", to: "8"),
+        .define("COMB_BLOCKS", to: "2"),
+        .define("COMB_TEETH", to: "5"),
         .define("ENABLE_MODULE_EXTRAKEYS")
     ]
+
+    /// Trait-conditional table-profile overrides. Must be emitted after
+    /// `baseSettings` — see `tableProfiles`.
+    static let profileSettings: [Self] = tableProfiles.flatMap { profile in
+        profile.defines.map { .define($0.0, to: $0.1, .when(traits: [profile.trait])) }
+    }
 
     /// Trait-conditional settings for secp256k1 modules.
     static let moduleSettings: [Self] = moduleDefines.map {

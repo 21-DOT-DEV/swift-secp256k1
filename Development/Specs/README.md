@@ -49,4 +49,5 @@ disagree. Do not hand-edit it.
 | 003 | Remove the ZKP products and fold shared sources into P256K, retiring the build plugin | — | Implemented | [plan.md](003-zkp-removal/plan.md) |
 | 004 | Audit-hardening wave — Schnorr signing redesign, verify-after-sign, BIP-327 MuSig conformance, and CI assurance | — | Planned | [plan.md](004-audit-hardening/plan.md) |
 | 006 | Non-throwing signing and key generation, plus a fail-closed one-shot verifier | — | Planned | [plan.md](006-nonthrowing-overloads/plan.md) |
+| 008 | Consumer-selectable libsecp256k1 table profiles via package traits | — | In Progress | [plan.md](008-table-profiles/plan.md) |
 <!-- END GENERATED INDEX -->

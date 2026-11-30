@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Breaking**: the default multiplication table profile is now small (`ECMULT_WINDOW_SIZE=8`, 2 KiB signing table) — binaries shrink by roughly 1 MiB at a cost of about 6–11% slower signing and verification. A desktop-size profile is available as the `performanceTables` package trait — window 15 with the largest pregenerated signing table, close to but not identical with the previous accidental layout, which is dropped.
+- **Added**: `performanceTables` and `liteTables` package traits — opt-in lookup-table profiles trading binary size against operation speed (`traits: [.defaults, "performanceTables"]`). When both are enabled, `liteTables` wins by documented precedence.
+
 <!-- each breaking change lands with its replacement named here; tag cut after the last breaking change, never between -->
 
 ## [0.25.1] - 2026-11-12

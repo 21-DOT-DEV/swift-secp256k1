@@ -25,6 +25,15 @@
 
 ---
 
+## Release: bump trait-adoption version pins with the table-profiles release
+
+**Status**: Pending — part of the version-bump release that ships table profiles
+**Priority**: High — the adoption snippets cannot resolve until this lands
+**Notes**: README.md and `Sources/P256K/P256K.docc/GettingStarted.md` show `performanceTables`/`liteTables` adoption snippets pinned at `.upToNextMinor(from: "0.25.1")` per maintainer policy (docs pin the current release until the version bump). Because `.upToNextMinor` caps below the next minor, those two snippets only become resolvable when the pins bump to the release that introduces the traits. The module-trait snippets (`ellswift`/`uint256`) stay at 0.25.1 — those traits already exist there.
+**Acceptance**: In the release commit that ships table profiles, the two table-profile adoption pins read the new release version and no other pins change.
+
+---
+
 ## Future package: `swift-secp256k1-zkp`
 
 ### Extract the zkp product line into a dedicated package
