@@ -184,6 +184,7 @@
 
         enum AlgorithmIdentifier {
             static let idEcPublicKey: ASN1.ASN1ObjectIdentifier = [1, 2, 840, 10045, 2, 1]
+            static let idEcDH: ASN1.ASN1ObjectIdentifier = [1, 3, 132, 1, 12]
         }
 
         enum NameAttributes {

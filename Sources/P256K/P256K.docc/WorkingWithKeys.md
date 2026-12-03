@@ -78,7 +78,7 @@ let fullBytes = compressed.publicKey.uncompressedRepresentation  // 65 bytes
 
 ### Importing PEM-encoded keys
 
-PEM frames a Base64-encoded ASN.1 body between `-----BEGIN ... -----` / `-----END ... -----` lines, per RFC 7468. ``P256K/Signing/PrivateKey`` accepts both the SEC 1 `EC PRIVATE KEY` form and the algorithm-agnostic PKCS#8 (RFC 5958) `PRIVATE KEY` form:
+PEM frames a Base64-encoded ASN.1 body between `-----BEGIN ... -----` / `-----END ... -----` lines, per RFC 7468. ``P256K/Signing/PrivateKey`` accepts both the SEC 1 `EC PRIVATE KEY` form and the algorithm-agnostic PKCS#8 version-1 `PRIVATE KEY` form (RFC 5208, equivalently RFC 5958 v1). RFC 5958 version-2 `OneAsymmetricKey` containers are currently unsupported and are rejected. In either supported container the algorithm metadata must name secp256k1; a standalone SEC1 key must carry its curve-parameters field, and a redundant embedded public key must match the private scalar:
 
 ```swift
 import P256K
@@ -103,7 +103,7 @@ let publicKey = try P256K.Signing.PublicKey(pemRepresentation: publicKeyPEM)
 
 ### Importing DER-encoded keys
 
-DER is the binary ASN.1 Distinguished Encoding Rules body that sits inside the PEM wrapper. ``P256K/Signing/PrivateKey`` accepts either the SEC 1 §C.4 `ECPrivateKey` structure or PKCS#8; ``P256K/Signing/PublicKey`` accepts the X.509 `SubjectPublicKeyInfo` shape:
+DER is the binary ASN.1 Distinguished Encoding Rules body that sits inside the PEM wrapper. ``P256K/Signing/PrivateKey`` accepts either a curve-labeled SEC 1 §C.4 `ECPrivateKey` structure or secp256k1-labeled PKCS#8 version-1 `PrivateKeyInfo` (RFC 5208/RFC 5958 v1); RFC 5958 version-2 `OneAsymmetricKey` containers are currently unsupported and are rejected. ``P256K/Signing/PublicKey`` accepts the X.509 `SubjectPublicKeyInfo` shape when its algorithm is `id-ecPublicKey` with named curve secp256k1. ``P256K/KeyAgreement/PublicKey`` accepts that unrestricted identifier and additionally accepts the ECDH-restricted `id-ecDH` identifier when it also names secp256k1. There is currently no PEM/DER container initializer for ``P256K/KeyAgreement/PrivateKey``; import that private half from its raw 32-byte scalar instead:
 
 ```swift
 import P256K
