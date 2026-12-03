@@ -37,6 +37,9 @@ private enum KeyImportFixture {
     static let spkiEmptySpecifiedParameters: String = "MDEwCwYHKoZIzj0CATAAAyIAA4NXH6VPwpHLqBciV0V7rolai+O1vz1pCBePNhpBD2E0"
     static let spkiECDHAlgorithm: String = "MDQwDgYFK4EEAQwGBSuBBAAKAyIAA4NXH6VPwpHLqBciV0V7rolai+O1vz1pCBePNhpBD2E0"
     static let spkiECDHP256Parameters: String = "MDcwEQYFK4EEAQwGCCqGSM49AwEHAyIAA4NXH6VPwpHLqBciV0V7rolai+O1vz1pCBePNhpBD2E0"
+    static let spkiNonMinimalOID: String = "MFcwEQYIKoCGSM49AgEGBSuBBAAKA0IABOA/rKQqi4EXWSEdSbad0OCmhrKP97WBd4mi+ABQeRM1vzTPSVApB13iVgP9Vt087zbuhQO587DBNAyOQBLaMmc="
+    static let spkiHybridPublicKey: String = "MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAHg1cfpU/CkcuoFyJXRXuuiVqL47W/PWkIF482GkEPYTQmTXLwcuskvsk6CoBpD4gSrnQwFt7/UPywZwCn7YjIWQ=="
+    static let spkiHybridEvenPublicKey: String = "MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAG6Owku+wiy4+1CuIBmjKirRHcRn0imWeofhdxIFMts5tLhVObA3HcO4lf84LLwXjLfgw5pgf9+w3cKZwV8tGF3A=="
     static let spkiTrailingGarbage: String = "MDYwEAYHKoZIzj0CAQYFK4EEAAoDIgADg1cfpU/CkcuoFyJXRXuuiVqL47W/PWkIF482GkEPYTQA"
     static let sec1OmitParameters: String = "MGsCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoUQDQgAEg1cfpU/CkcuoFyJXRXuuiVqL47W/PWkIF482GkEPYTQmTXLwcuskvsk6CoBpD4gSrnQwFt7/UPywZwCn7YjIWQ=="
     static let sec1OmitParametersAndPublicKey: String = "MCUCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+G"
@@ -48,6 +51,9 @@ private enum KeyImportFixture {
     static let sec1UncompressedNegatedPublicKey: String = "MHQCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoAcGBSuBBAAKoUQDQgAEg1cfpU/CkcuoFyJXRXuuiVqL47W/PWkIF482GkEPYTTZso0PjRTbQTbF9X+W8HftUYvP6SEArwNPmP9XEncz1g=="
     static let sec1NoPublicKey: String = "MC4CAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoAcGBSuBBAAK"
     static let sec1MismatchedPublicKey: String = "MHQCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoAcGBSuBBAAKoUQDQgAEeb5mfvncu6xVoGKVzocLBwKb/NstzijZWfKBWxb4F5hIOtp3JqPEZV2k+/wOEQio/Re0SKaFVBmcR9CP+xDUuA=="
+    static let sec1HybridPublicKey: String = "MHQCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoAcGBSuBBAAKoUQDQgAHg1cfpU/CkcuoFyJXRXuuiVqL47W/PWkIF482GkEPYTQmTXLwcuskvsk6CoBpD4gSrnQwFt7/UPywZwCn7YjIWQ=="
+    static let sec1HybridEvenPublicKey: String = "MHQCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+HoAcGBSuBBAAKoUQDQgAG6Owku+wiy4+1CuIBmjKirRHcRn0imWeofhdxIFMts5tLhVObA3HcO4lf84LLwXjLfgw5pgf9+w3cKZwV8tGF3A=="
+    static let sec1NonMinimalCurveOID: String = "MHUCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoAgGBiuAgQQACqFEA0IABINXH6VPwpHLqBciV0V7rolai+O1vz1pCBePNhpBD2E0Jk1y8HLrJL7JOgqAaQ+IEq50MBbe/1D8sGcAp+2IyFk="
     static let sec1TrailingGarbage: String = "MHQCAQEEIMg/qJTg6P1M4udEW85ZMaT2xSqfIKN2F9Y2kZNOGq+GoAcGBSuBBAAKoUQDQgAEg1cfpU/CkcuoFyJXRXuuiVqL47W/PWkIF482GkEPYTQmTXLwcuskvsk6CoBpD4gSrnQwFt7/UPywZwCn7YjIWQA="
     static let pkcs8InnerParameters: String = "MIGNAgEAMBAGByqGSM49AgEGBSuBBAAKBHYwdAIBAQQgyD+olODo/Uzi50RbzlkxpPbFKp8go3YX1jaRk04ar4agBwYFK4EEAAqhRANCAASDVx+lT8KRy6gXIldFe66JWovjtb89aQgXjzYaQQ9hNCZNcvBy6yS+yToKgGkPiBKudDAW3v9Q/LBnAKftiMhZ"
     static let pkcs8CompressedPublicKey: String = "MGQCAQAwEAYHKoZIzj0CAQYFK4EEAAoETTBLAgEBBCDIP6iU4Oj9TOLnRFvOWTGk9sUqnyCjdhfWNpGTThqvhqEkAyIAA4NXH6VPwpHLqBciV0V7rolai+O1vz1pCBePNhpBD2E0"
@@ -81,6 +87,63 @@ private func fixturePEM(type: String, base64: String) -> String {
         remaining = remaining.dropFirst(64)
     }
     return (["-----BEGIN \(type)-----"] + lines + ["-----END \(type)-----"]).joined(separator: "\n")
+}
+
+struct KeyImportContainerBoundaryTests {
+    @Test("Hybrid public keys are rejected in key containers but accepted as raw bytes")
+    func hybridPublicKeyContainerBoundary() throws {
+        let publicDER: Data = try fixtureData(KeyImportFixture.spkiHybridPublicKey)
+        let privateDER: Data = try fixtureData(KeyImportFixture.sec1HybridPublicKey)
+        let rawHybridBytes: [UInt8] = Array(publicDER.suffix(65))
+
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PublicKey(derRepresentation: publicDER)
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: publicDER)
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PrivateKey(derRepresentation: privateDER)
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PublicKey(
+                pemRepresentation: fixturePEM(type: "PUBLIC KEY", base64: KeyImportFixture.spkiHybridPublicKey)
+            )
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PrivateKey(
+                pemRepresentation: fixturePEM(type: "EC PRIVATE KEY", base64: KeyImportFixture.sec1HybridPublicKey)
+            )
+        }
+        let evenPublicDER: Data = try fixtureData(KeyImportFixture.spkiHybridEvenPublicKey)
+        let evenPrivateDER: Data = try fixtureData(KeyImportFixture.sec1HybridEvenPublicKey)
+        let rawEvenHybridBytes: [UInt8] = Array(evenPublicDER.suffix(65))
+
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PublicKey(derRepresentation: evenPublicDER)
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: evenPublicDER)
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PrivateKey(derRepresentation: evenPrivateDER)
+        }
+        _ = try P256K.Signing.PublicKey(dataRepresentation: rawHybridBytes, format: .uncompressed)
+        _ = try P256K.Signing.PublicKey(x963Representation: rawHybridBytes)
+        _ = try P256K.Signing.PublicKey(x963Representation: rawEvenHybridBytes)
+        _ = try P256K.KeyAgreement.PublicKey(dataRepresentation: rawHybridBytes, format: .uncompressed)
+        _ = try P256K.KeyAgreement.PublicKey(x963Representation: rawHybridBytes)
+        _ = try P256K.KeyAgreement.PublicKey(x963Representation: rawEvenHybridBytes)
+    }
+
+    @Test("Non-minimally encoded SEC1 curve identifiers are rejected")
+    func nonMinimalSEC1CurveIdentifierRejected() throws {
+        let derBytes: Data = try fixtureData(KeyImportFixture.sec1NonMinimalCurveOID)
+
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PrivateKey(derRepresentation: derBytes)
+        }
+    }
 }
 
 struct KeyImportValidationTests {
@@ -189,6 +252,18 @@ struct KeyImportValidationTests {
             #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
                 _ = try P256K.Signing.PublicKey(derRepresentation: derBytes)
             }
+        }
+    }
+
+    @Test("Non-minimally encoded object identifiers are rejected")
+    func nonMinimalObjectIdentifiersRejected() throws {
+        let derBytes: Data = try fixtureData(KeyImportFixture.spkiNonMinimalOID)
+
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.Signing.PublicKey(derRepresentation: derBytes)
+        }
+        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
         }
     }
 

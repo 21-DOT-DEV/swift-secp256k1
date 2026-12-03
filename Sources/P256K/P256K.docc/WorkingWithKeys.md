@@ -103,13 +103,19 @@ let publicKey = try P256K.Signing.PublicKey(pemRepresentation: publicKeyPEM)
 
 ### Importing DER-encoded keys
 
-DER is the binary ASN.1 Distinguished Encoding Rules body that sits inside the PEM wrapper. ``P256K/Signing/PrivateKey`` accepts either a curve-labeled SEC 1 §C.4 `ECPrivateKey` structure or secp256k1-labeled PKCS#8 version-1 `PrivateKeyInfo` (RFC 5208/RFC 5958 v1); RFC 5958 version-2 `OneAsymmetricKey` containers are currently unsupported and are rejected. ``P256K/Signing/PublicKey`` accepts the X.509 `SubjectPublicKeyInfo` shape when its algorithm is `id-ecPublicKey` with named curve secp256k1. ``P256K/KeyAgreement/PublicKey`` accepts that unrestricted identifier and additionally accepts the ECDH-restricted `id-ecDH` identifier when it also names secp256k1. There is currently no PEM/DER container initializer for ``P256K/KeyAgreement/PrivateKey``; import that private half from its raw 32-byte scalar instead:
+DER is the binary ASN.1 Distinguished Encoding Rules body that sits inside the PEM wrapper. ``P256K/Signing/PrivateKey`` accepts either a curve-labeled SEC 1 §C.4 `ECPrivateKey` structure or secp256k1-labeled PKCS#8 version-1 `PrivateKeyInfo` (RFC 5208/RFC 5958 v1); RFC 5958 version-2 `OneAsymmetricKey` containers are currently unsupported and are rejected. ``P256K/Signing/PublicKey`` accepts the X.509 `SubjectPublicKeyInfo` shape when its algorithm is `id-ecPublicKey` with named curve secp256k1. ``P256K/KeyAgreement/PublicKey`` accepts that unrestricted identifier and additionally accepts the ECDH-restricted `id-ecDH` identifier when it also names secp256k1. Public-key containers reject the hybrid `0x06`/`0x07` point form forbidden by RFC 5480, and private-key containers apply the same rejection to a redundant embedded public key; raw point-byte initializers remain the compatibility path for that legacy encoding.
 
 ```swift
 import P256K
 
 let privateKey = try P256K.Signing.PrivateKey(derRepresentation: derBytes)
 let publicKey = try P256K.Signing.PublicKey(derRepresentation: derBytes)
+```
+
+There is currently no PEM/DER container initializer for ``P256K/KeyAgreement/PrivateKey``; import that private half from its raw 32-byte scalar instead:
+
+```swift
+let keyAgreementPrivateKey = try P256K.KeyAgreement.PrivateKey(dataRepresentation: scalarBytes)
 ```
 
 As with PEM, DER on key types is import-only — use `dataRepresentation` for the export path. ECDSA signatures are the bidirectional exception: ``P256K/Signing/ECDSASignature`` both encodes to *and* parses from DER:

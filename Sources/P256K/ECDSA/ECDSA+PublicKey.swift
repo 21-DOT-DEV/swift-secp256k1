@@ -150,7 +150,8 @@ public extension P256K.Signing {
         ///   valid PEM document or its type label is not `"PUBLIC KEY"`; `CryptoKitASN1Error`
         ///   cases for malformed ASN.1 inside the PEM body;
         ///   `CryptoKitASN1Error.invalidASN1Object` if the `SubjectPublicKeyInfo` algorithm
-        ///   is not `id-ecPublicKey` with named curve secp256k1;
+        ///   is not `id-ecPublicKey` with named curve secp256k1 or the embedded key uses
+        ///   the hybrid X9.62 point form;
         ///   `CryptoKitError.incorrectParameterSize` if the embedded key is neither 33 nor
         ///   65 bytes; ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_pubkey_parse`
         ///   rejects the bytes.
@@ -169,14 +170,17 @@ public extension P256K.Signing {
         /// - Throws: `CryptoKitASN1Error` if `derRepresentation` is not a valid
         ///   `SubjectPublicKeyInfo` DER encoding;
         ///   `CryptoKitASN1Error.invalidASN1Object` if the algorithm is not
-        ///   `id-ecPublicKey` with named curve secp256k1;
+        ///   `id-ecPublicKey` with named curve secp256k1 or the embedded key uses the
+        ///   hybrid X9.62 point form;
         ///   `CryptoKitError.incorrectParameterSize` if the embedded key is neither
         ///   33 nor 65 bytes; ``secp256k1Error/underlyingCryptoError`` if
         ///   `secp256k1_ec_pubkey_parse` rejects the bytes.
         public init<Bytes: RandomAccessCollection>(derRepresentation: Bytes) throws where Bytes.Element == UInt8 {
             let bytes: [UInt8] = Array(derRepresentation)
             let parsed: ASN1.SubjectPublicKeyInfo = try ASN1.SubjectPublicKeyInfo(asn1Encoded: bytes)
-            guard parsed.algorithmIdentifier == .ecdsaP256K1 else {
+            guard parsed.algorithmIdentifier == .ecdsaP256K1,
+                  parsed.key.bytes.first != 0x06,
+                  parsed.key.bytes.first != 0x07 else {
                 throw CryptoKitASN1Error.invalidASN1Object
             }
             self = try .init(x963Representation: parsed.key)

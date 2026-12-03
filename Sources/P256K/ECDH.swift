@@ -153,15 +153,17 @@ import libsecp256k1
                 ///   `SubjectPublicKeyInfo` DER encoding;
                 ///   `CryptoKitASN1Error.invalidASN1Object` if the algorithm is not
                 ///   `id-ecPublicKey` or ECDH-restricted `id-ecDH` with named curve
-                ///   secp256k1; `CryptoKitError.incorrectParameterSize` if the embedded
+                ///   secp256k1 or the embedded key uses the hybrid X9.62 point form;
+                ///   `CryptoKitError.incorrectParameterSize` if the embedded
                 ///   key is neither 33 nor 65 bytes;
                 ///   ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_pubkey_parse`
                 ///   rejects the bytes (off-curve point or wrong-length encoding).
                 public init<Bytes: RandomAccessCollection>(derRepresentation: Bytes) throws where Bytes.Element == UInt8 {
                     let bytes: [UInt8] = Array(derRepresentation)
                     let parsed: ASN1.SubjectPublicKeyInfo = try ASN1.SubjectPublicKeyInfo(asn1Encoded: bytes)
-                    guard parsed.algorithmIdentifier == .ecdsaP256K1
-                        || parsed.algorithmIdentifier == .ecdhP256K1 else {
+                    guard parsed.algorithmIdentifier == .ecdsaP256K1 || parsed.algorithmIdentifier == .ecdhP256K1,
+                          parsed.key.bytes.first != 0x06,
+                          parsed.key.bytes.first != 0x07 else {
                         throw CryptoKitASN1Error.invalidASN1Object
                     }
                     self = try .init(x963Representation: parsed.key)

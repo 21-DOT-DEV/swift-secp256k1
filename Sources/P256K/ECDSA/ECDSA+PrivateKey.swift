@@ -140,7 +140,8 @@ public extension P256K.Signing {
         ///   inside the PEM body; `CryptoKitASN1Error.invalidASN1Object` if the container is an
         ///   unsupported RFC 5958 version-2 `OneAsymmetricKey` or does not
         ///   name secp256k1 as its curve, if a standalone SEC1 key omits that curve label,
-        ///   or if an embedded public key is not the point derived from the private scalar;
+        ///   or if an embedded public key uses the hybrid X9.62 point form or is not the
+        ///   point derived from the private scalar;
         ///   ``secp256k1Error/incorrectKeySize`` if the decoded scalar is not 32 bytes;
         ///   ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_seckey_verify`
         ///   rejects the scalar.
@@ -170,7 +171,8 @@ public extension P256K.Signing {
         ///   `CryptoKitASN1Error.invalidASN1Object` if the container is an unsupported
         ///   RFC 5958 version-2 `OneAsymmetricKey` or does not name
         ///   secp256k1 as its curve, if a standalone SEC1 key omits that curve label,
-        ///   or if an embedded public key is not the point derived from the private scalar;
+        ///   or if an embedded public key uses the hybrid X9.62 point form or is not the
+        ///   point derived from the private scalar;
         ///   ``secp256k1Error/incorrectKeySize`` if the decoded scalar is not 32 bytes;
         ///   ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_seckey_verify`
         ///   rejects the scalar.
@@ -245,6 +247,10 @@ public extension P256K.Signing {
             }
 
             let embeddedBytes: [UInt8] = Array(embeddedPublicKey.bytes)
+            guard embeddedBytes.first != 0x06, embeddedBytes.first != 0x07 else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+
             let format: P256K.Format
             switch embeddedBytes.count {
             case P256K.Format.compressed.length:

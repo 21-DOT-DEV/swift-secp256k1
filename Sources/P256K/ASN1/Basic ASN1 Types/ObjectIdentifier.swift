@@ -218,6 +218,10 @@
             }
 
             let oidSlice = self[startIndex...subidentifierEndIndex]
+            guard let firstByte = oidSlice.first, firstByte != 0x80 else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+
             self = self[index(after: subidentifierEndIndex)...]
 
             // We need to compact the bits. These are 7-bit integers, which is really awkward.
