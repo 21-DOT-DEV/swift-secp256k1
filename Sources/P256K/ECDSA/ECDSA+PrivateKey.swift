@@ -136,21 +136,26 @@ public extension P256K.Signing {
         ///   - pemRepresentation: A PEM representation of the key.
         /// - Throws: `CryptoKitASN1Error.invalidPEMDocument` if `pemRepresentation` is not a
         ///   valid PEM document or its type label is neither `"EC PRIVATE KEY"` (SEC 1) nor
-        ///   `"PRIVATE KEY"` (PKCS#8); `CryptoKitASN1Error` cases for malformed ASN.1 inside
-        ///   the PEM body; ``secp256k1Error/incorrectKeySize`` if the decoded scalar is not
-        ///   32 bytes; ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_seckey_verify`
+        ///   `"PRIVATE KEY"` (PKCS#8 version 1); `CryptoKitASN1Error` cases for malformed ASN.1
+        ///   inside the PEM body; `CryptoKitASN1Error.invalidASN1Object` if the container is an
+        ///   unsupported RFC 5958 version-2 `OneAsymmetricKey` or does not
+        ///   name secp256k1 as its curve, if a standalone SEC1 key omits that curve label,
+        ///   or if an embedded public key uses the hybrid X9.62 point form or is not the
+        ///   point derived from the private scalar;
+        ///   ``secp256k1Error/incorrectKeySize`` if the decoded scalar is not 32 bytes;
+        ///   ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_seckey_verify`
         ///   rejects the scalar.
         public init(pemRepresentation: String) throws {
-            let pem = try ASN1.PEMDocument(pemString: pemRepresentation)
+            let pemDocument: ASN1.PEMDocument = try ASN1.PEMDocument(pemString: pemRepresentation)
 
-            switch pem.type {
+            switch pemDocument.type {
             case "EC PRIVATE KEY":
-                let parsed = try ASN1.SEC1PrivateKey(asn1Encoded: Array(pem.derBytes))
-                self = try .init(dataRepresentation: parsed.privateKey)
+                let parsed: ASN1.SEC1PrivateKey = try ASN1.SEC1PrivateKey(asn1Encoded: Array(pemDocument.derBytes))
+                try self.init(baseKey: Self.validatedBaseKey(sec1: parsed))
 
             case "PRIVATE KEY":
-                let parsed = try ASN1.PKCS8PrivateKey(asn1Encoded: Array(pem.derBytes))
-                self = try .init(dataRepresentation: parsed.privateKey.privateKey)
+                let parsed: ASN1.PKCS8PrivateKey = try ASN1.PKCS8PrivateKey(asn1Encoded: Array(pemDocument.derBytes))
+                try self.init(baseKey: Self.validatedBaseKey(pkcs8: parsed))
 
             default:
                 throw CryptoKitASN1Error.invalidPEMDocument
@@ -162,23 +167,113 @@ public extension P256K.Signing {
         /// - Parameters:
         ///   - derRepresentation: A DER-encoded representation of the key.
         /// - Throws: `CryptoKitASN1Error` if `derRepresentation` parses as neither
-        ///   PKCS#8 (RFC 5958) nor SEC 1 EC private-key DER;
+        ///   PKCS#8 version-1 `PrivateKeyInfo` (RFC 5208/RFC 5958 v1) nor SEC 1 EC private-key DER;
+        ///   `CryptoKitASN1Error.invalidASN1Object` if the container is an unsupported
+        ///   RFC 5958 version-2 `OneAsymmetricKey` or does not name
+        ///   secp256k1 as its curve, if a standalone SEC1 key omits that curve label,
+        ///   or if an embedded public key uses the hybrid X9.62 point form or is not the
+        ///   point derived from the private scalar;
         ///   ``secp256k1Error/incorrectKeySize`` if the decoded scalar is not 32 bytes;
         ///   ``secp256k1Error/underlyingCryptoError`` if `secp256k1_ec_seckey_verify`
         ///   rejects the scalar.
         public init<Bytes: RandomAccessCollection>(derRepresentation: Bytes) throws where Bytes.Element == UInt8 {
-            let bytes = Array(derRepresentation)
+            let bytes: [UInt8] = Array(derRepresentation)
 
-            // We have to try to parse this twice because we have no information about what kind of key this is.
-            // We try with PKCS#8 first, and then fall back to SEC.1.
-
-            do {
-                let key = try ASN1.PKCS8PrivateKey(asn1Encoded: bytes)
-                self = try .init(dataRepresentation: key.privateKey.privateKey)
-            } catch {
-                let key = try ASN1.SEC1PrivateKey(asn1Encoded: bytes)
-                self = try .init(dataRepresentation: key.privateKey)
+            // PKCS#8 PrivateKeyInfo and SEC1 are both sequences whose first version
+            // integers are 0 and 1 respectively. RFC 5958's currently unsupported
+            // OneAsymmetricKey (PKCS#8 v2) also uses version integer 1, so additionally
+            // discriminate on the second field: PKCS#8 carries an algorithm sequence
+            // there, while SEC1 carries the private-key octet string.
+            // Parsing once preserves validation failures instead of letting a container
+            // fallback reclassify them as a different format.
+            let rootNode: ASN1.ASN1Node = try ASN1.parse(bytes)
+            guard rootNode.identifier == .sequence, case let .constructed(children) = rootNode.content else {
+                throw CryptoKitASN1Error.invalidASN1Object
             }
+            var iterator: ASN1.ASN1NodeCollection.Iterator = children.makeIterator()
+            guard let versionNode: ASN1.ASN1Node = iterator.next(), case let .primitive(version) = versionNode.content,
+                  let secondNode: ASN1.ASN1Node = iterator.next() else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+
+            switch Array(version) {
+            case [0] where secondNode.identifier == .sequence:
+                let parsedKey: ASN1.PKCS8PrivateKey = try ASN1.PKCS8PrivateKey(asn1Encoded: rootNode)
+                try self.init(baseKey: Self.validatedBaseKey(pkcs8: parsedKey))
+
+            case [1] where secondNode.identifier == .primitiveOctetString:
+                let parsedKey: ASN1.SEC1PrivateKey = try ASN1.SEC1PrivateKey(asn1Encoded: rootNode)
+                try self.init(baseKey: Self.validatedBaseKey(sec1: parsedKey))
+
+            default:
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+        }
+
+        /// Validates curve metadata and any redundant public key before constructing the backing key.
+        private static func validatedBaseKey(pkcs8 privateKeyContainer: ASN1.PKCS8PrivateKey) throws -> PrivateKeyImplementation {
+            guard privateKeyContainer.algorithm == .ecdsaP256K1 else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+            return try validatedBaseKey(
+                privateKey: privateKeyContainer.privateKey.privateKey,
+                embeddedPublicKey: privateKeyContainer.privateKey.publicKey
+            )
+        }
+
+        /// Validates the mandatory standalone SEC1 curve label and any redundant public key.
+        private static func validatedBaseKey(sec1 privateKeyContainer: ASN1.SEC1PrivateKey) throws -> PrivateKeyImplementation {
+            guard privateKeyContainer.algorithm == .ecdsaP256K1 else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+            return try validatedBaseKey(
+                privateKey: privateKeyContainer.privateKey,
+                embeddedPublicKey: privateKeyContainer.publicKey
+            )
+        }
+
+        /// Constructs the backing key and rejects a redundant embedded public key that
+        /// either is not a secp256k1 point or does not match the secret scalar.
+        private static func validatedBaseKey(
+            privateKey: some ContiguousBytes,
+            embeddedPublicKey: ASN1.ASN1BitString?
+        ) throws -> PrivateKeyImplementation {
+            let baseKey: PrivateKeyImplementation = try PrivateKeyImplementation(
+                dataRepresentation: privateKey,
+                format: .compressed
+            )
+            guard let embeddedPublicKey else {
+                return baseKey
+            }
+
+            let embeddedBytes: [UInt8] = Array(embeddedPublicKey.bytes)
+            guard embeddedBytes.first != 0x06, embeddedBytes.first != 0x07 else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+
+            let format: P256K.Format
+            switch embeddedBytes.count {
+            case P256K.Format.compressed.length:
+                format = .compressed
+
+            case P256K.Format.uncompressed.length:
+                format = .uncompressed
+
+            default:
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+
+            let embeddedKey: PublicKeyImplementation
+            do {
+                embeddedKey = try PublicKeyImplementation(dataRepresentation: embeddedBytes, format: format)
+            } catch {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+            guard embeddedKey.uncompressedRepresentation
+                == baseKey.publicKey.uncompressedRepresentation else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+            return baseKey
         }
 
         #if Xcode || ENABLE_UINT256

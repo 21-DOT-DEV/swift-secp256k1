@@ -147,6 +147,11 @@
             algorithm: .AlgorithmIdentifier.idEcPublicKey,
             parameters: try! .init(erasing: ASN1.ASN1ObjectIdentifier.NamedCurves.secp256k1)
         )
+
+        static let ecdhP256K1 = ASN1.RFC5480AlgorithmIdentifier(
+            algorithm: .AlgorithmIdentifier.idEcDH,
+            parameters: try! .init(erasing: ASN1.ASN1ObjectIdentifier.NamedCurves.secp256k1)
+        )
     }
 
 #endif // Linux or !SwiftPM

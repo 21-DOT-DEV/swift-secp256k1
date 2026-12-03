@@ -29,17 +29,11 @@ struct ECDHWycheproofTests {
 
         var passed = 0
         var failed = 0
-        var skipped = 0
 
         for group in testFile.testGroups {
             for vector in group.tests {
-                if shouldSkip(vector: vector) {
-                    skipped += 1
-                    continue
-                }
-
                 let result = testVector(vector)
-                let expected = vector.result == .valid || vector.result == .acceptable
+                let expected = shouldPass(vector: vector)
 
                 if result == expected {
                     passed += 1
@@ -47,14 +41,15 @@ struct ECDHWycheproofTests {
                     failed += 1
                 }
 
+                let expectedOutcome = expected ? "acceptance" : "rejection"
                 #expect(
                     result == expected,
-                    "Vector tcId=\(vector.tcId) failed: expected \(vector.result), comment: \(vector.comment)"
+                    "tcId=\(vector.tcId): expected \(expectedOutcome), Wycheproof verdict \(vector.result); comment: \(vector.comment)"
                 )
             }
         }
 
-        print("ECDH Results: \(passed) passed, \(failed) failed, \(skipped) skipped")
+        print("ECDH Results: \(passed) passed, \(failed) failed")
     }
 
     @Test("Valid ECDH vectors succeed")
@@ -63,10 +58,6 @@ struct ECDHWycheproofTests {
         #expect(!validVectors.isEmpty, "No valid ECDH vectors found")
 
         for vector in validVectors {
-            if shouldSkip(vector: vector) {
-                continue
-            }
-
             let result = testVector(vector)
             #expect(result, "Valid vector tcId=\(vector.tcId) should pass: \(vector.comment)")
         }
@@ -78,29 +69,87 @@ struct ECDHWycheproofTests {
         #expect(!invalidVectors.isEmpty, "No invalid ECDH vectors found")
 
         for vector in invalidVectors {
-            if shouldSkip(vector: vector) {
-                continue
-            }
-
             let result = testVector(vector)
             #expect(!result, "Invalid vector tcId=\(vector.tcId) should fail: \(vector.comment)")
         }
     }
 
+    @Test("Acceptable-vector flags have explicit local policy")
+    func acceptableVectorFlagsHaveExplicitPolicy() {
+        let acceptableFlagSets = Set(testFile.testGroups.flatMap { $0.tests }.filter { $0.result == .acceptable }.map { Set($0.flags) })
+        let recognizedFlagSets: Set<Set<String>> = [
+            ["InvalidAsn"],
+            ["CompressedPublic", "CompressedPoint"],
+            ["WrongOrder", "UnusedParam", "UnnamedCurve"],
+            ["ModifiedGenerator", "UnusedParam", "UnnamedCurve"],
+            ["ModifiedCofactor", "UnusedParam", "UnnamedCurve"],
+            ["Modified curve parameter", "UnusedParam", "UnnamedCurve"]
+        ]
+        let unclassifiedFlagSets = acceptableFlagSets.subtracting(recognizedFlagSets)
+
+        #expect(unclassifiedFlagSets.isEmpty, "Unclassified acceptable-vector flag sets: \(unclassifiedFlagSets)")
+    }
+
+    @Test("Unnamed-curve public keys are rejected")
+    func unnamedCurveVectorsRejected() throws {
+        let unnamedCurveVectors = testFile.testGroups.flatMap { $0.tests }.filter { $0.flags.contains("UnnamedCurve") }
+        #expect(!unnamedCurveVectors.isEmpty, "No unnamed-curve ECDH vectors found")
+
+        for vector in unnamedCurveVectors {
+            let derBytes = try vector.public.bytes
+            #expect(
+                throws: CryptoKitASN1Error.invalidASN1Object,
+                "Unnamed-curve vector tcId=\(vector.tcId) should be rejected: \(vector.comment)"
+            ) {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
+            }
+        }
+    }
+
+    @Test("Wrong-curve public keys are rejected")
+    func wrongCurveVectorsRejected() throws {
+        let wrongCurveVectors = testFile.testGroups.flatMap { $0.tests }.filter { $0.flags.contains("WrongCurve") }
+        #expect(!wrongCurveVectors.isEmpty, "No wrong-curve ECDH vectors found")
+
+        for vector in wrongCurveVectors {
+            let derBytes = try vector.public.bytes
+            #expect("Wrong-curve vector tcId=\(vector.tcId) should be rejected: \(vector.comment)") {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
+            } throws: { error in
+                if let asn1Error = error as? CryptoKitASN1Error {
+                    return asn1Error == .invalidASN1Object
+                }
+                if let keyError = error as? secp256k1Error {
+                    return keyError == .underlyingCryptoError
+                }
+                return false
+            }
+        }
+    }
+
+    @Test("Malformed-ASN1 public keys are rejected")
+    func invalidASN1VectorsRejected() throws {
+        let invalidASN1Vectors = testFile.testGroups.flatMap { $0.tests }.filter { $0.flags.contains("InvalidAsn") }
+        #expect(!invalidASN1Vectors.isEmpty, "No malformed-ASN1 ECDH vectors found")
+
+        for vector in invalidASN1Vectors {
+            let derBytes = vector.public.isEmpty ? [] : try vector.public.bytes
+            #expect(throws: (any Error).self, "Malformed-ASN1 vector tcId=\(vector.tcId) should be rejected: \(vector.comment)") {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
+            }
+        }
+    }
+
     // MARK: - Private Helpers
 
-    private func shouldSkip(vector: ECDHTestVector) -> Bool {
-        // WrongCurve: Tests non-secp256k1 curves (P-256, P-384, etc.) - out of scope
-        // InvalidAsn: Our strict ASN.1 parser rejects these; Wycheproof marks some as "acceptable"
-        // tcIds 496, 497, 502-505, 507: Invalid curve OIDs that aren't secp256k1
-        let flagsToSkip: Set = ["InvalidAsn", "WrongCurve"]
-        let tcIdsToSkip: Set = [496, 497, 502, 503, 504, 505, 507]
+    private func shouldPass(vector: ECDHTestVector) -> Bool {
+        let policyRejectFlags: Set = ["InvalidAsn", "WrongCurve", "UnnamedCurve"]
 
-        if tcIdsToSkip.contains(vector.tcId) {
-            return true
+        if !Set(vector.flags).isDisjoint(with: policyRejectFlags) {
+            return false
         }
 
-        return !Set(vector.flags).isDisjoint(with: flagsToSkip)
+        return vector.result != .invalid
     }
 
     private func testVector(_ vector: ECDHTestVector) -> Bool {

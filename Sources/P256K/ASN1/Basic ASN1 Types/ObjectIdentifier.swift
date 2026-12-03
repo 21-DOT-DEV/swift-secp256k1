@@ -184,6 +184,7 @@
 
         enum AlgorithmIdentifier {
             static let idEcPublicKey: ASN1.ASN1ObjectIdentifier = [1, 2, 840, 10045, 2, 1]
+            static let idEcDH: ASN1.ASN1ObjectIdentifier = [1, 3, 132, 1, 12]
         }
 
         enum NameAttributes {
@@ -217,6 +218,10 @@
             }
 
             let oidSlice = self[startIndex...subidentifierEndIndex]
+            guard let firstByte = oidSlice.first, firstByte != 0x80 else {
+                throw CryptoKitASN1Error.invalidASN1Object
+            }
+
             self = self[index(after: subidentifierEndIndex)...]
 
             // We need to compact the bits. These are 7-bit integers, which is really awkward.

@@ -93,7 +93,7 @@ Exit code 0 means the upstream suite passed.
 
 | Suite | Vectors | Coverage |
 |-------|---------|----------|
-| **ECDH** | 517 | Key agreement, invalid points, ASN.1 edge cases |
+| **ECDH** | 752 | Key agreement, invalid points, ASN.1 edge cases |
 | **ECDSA Bitcoin** | 463 | Signature verification, malleability rejection |
 
 ### SchnorrVectorTests (BIP-340)
@@ -120,9 +120,7 @@ Exit code 0 means the upstream suite passed.
 
 | Area | Limitation | Reason |
 |------|------------|--------|
-| **Wycheproof ECDH** | 7 vectors skipped (tcId: 496, 497, 502-505, 507) | Invalid curve OIDs that aren't secp256k1 |
-| **Wycheproof ECDH** | `InvalidAsn` flag skipped | Our strict ASN.1 parser rejects these; Wycheproof marks some as "acceptable" |
-| **Wycheproof ECDH** | `WrongCurve` flag skipped | Tests non-secp256k1 curves (P-256, P-384) — out of scope |
+| **Wycheproof ECDH** | `UnnamedCurve`, `WrongCurve`, and `InvalidAsn` vectors use project-specific rejection expectations | The API supports only named secp256k1 parameters and strict ASN.1 encodings, so these vectors are expected to fail key import; all vectors still run in the generic comparison and dedicated import tests assert the rejections |
 | **MuSig2 Secnonce** | BIP-0327 vectors are 97 bytes; library uses 132 bytes | Verified field-wise via upstream's own mapping (`k1‖k2` at struct offset 4, pubkey at offset 68); raw byte equality is not applicable |
 | **MuSig2 Nonce Gen** | Exact `expected_pubnonce`/`expected_secnonce` verification covers 1 of 4 cases | `aggpk`→`keyagg_cache` input not exposed (1 case — vendored C suite covers it); 0- and 38-byte messages not expressible in 32-byte `msg32` (2 cases — upstream skips them too) |
 | **NS-002** | Compile-time guarantee only | `SecureNonce` uses `~Copyable` to prevent reuse; no runtime test possible |
