@@ -19,9 +19,9 @@
     public extension UInt256 {
         /// Returns `(self + other) % modulus`.
         ///
-        /// Uses `addingReportingOverflow` to detect the 257-bit intermediate, then reduces
-        /// modulo `modulus` via `dividingFullWidth` when overflow occurs or via a simple
-        /// compare-and-subtract when it doesn't.
+        /// Uses `addingReportingOverflow` to detect the 257-bit intermediate. The fast path
+        /// uses compare-and-subtract when that is sufficient, and otherwise reduces the sum
+        /// modulo `modulus` via `dividingFullWidth`; both operands may be arbitrary.
         ///
         /// - Parameter other: The value to add.
         /// - Parameter modulus: The modulus (must be ≥ 2).
@@ -34,7 +34,10 @@
             if overflow {
                 return modulus.dividingFullWidth((high: 1, low: sum)).remainder
             }
-            return sum >= modulus ? sum - modulus : sum
+            guard sum >= modulus else { return sum }
+            let reduced = sum - modulus
+            guard reduced >= modulus else { return reduced }
+            return modulus.dividingFullWidth((high: .zero, low: sum)).remainder
         }
 
         /// Returns `(self * other) % modulus`.

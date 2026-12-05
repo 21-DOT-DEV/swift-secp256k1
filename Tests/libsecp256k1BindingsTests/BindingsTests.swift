@@ -1,8 +1,11 @@
 //
 //  BindingsTests.swift
-//  swift-secp256k1
+//  21-DOT-DEV/swift-secp256k1
 //
-//  Created by csjones on 2/9/25.
+//  Copyright (c) 2025-2026 Timechain Software Initiative, Inc.
+//  Distributed under the MIT software license
+//
+//  See the accompanying file LICENSE for information
 //
 
 @testable import libsecp256k1

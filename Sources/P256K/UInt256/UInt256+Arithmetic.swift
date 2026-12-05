@@ -38,15 +38,13 @@
 
         @inlinable
         public init<T: BinaryInteger>(truncatingIfNeeded source: T) {
-            let fill: Swift.UInt128 = source < (0 as T) ? ~0 : 0
-            let fillWord = UInt(truncatingIfNeeded: fill)
+            let fillWord: UInt = source < (0 as T) ? ~0 : 0
             var iter = source.words.makeIterator()
-            let w0 = Swift.UInt128(iter.next() ?? fillWord)
-            let w1 = Swift.UInt128(iter.next() ?? fillWord)
-            let w2 = Swift.UInt128(iter.next() ?? fillWord)
-            let w3 = Swift.UInt128(iter.next() ?? fillWord)
-            _low = w0 | (w1 << 64)
-            _high = w2 | (w3 << 64)
+            let limbs = _UInt256WordAssembler.assemble256(wordBitWidth: UInt.bitWidth) { _ in
+                iter.next() ?? fillWord
+            }
+            _low = limbs.low
+            _high = limbs.high
         }
 
         @inlinable
@@ -57,7 +55,12 @@
 
         @inlinable
         public static func / (lhs: Self, rhs: Self) -> Self {
-            lhs.dividedReportingOverflow(by: rhs).partialValue
+            let result = lhs.dividedReportingOverflow(by: rhs)
+            precondition(
+                !result.overflow,
+                rhs == .zero ? "Division by zero" : "Division results in an overflow"
+            )
+            return result.partialValue
         }
 
         @inlinable
@@ -67,7 +70,14 @@
 
         @inlinable
         public static func % (lhs: Self, rhs: Self) -> Self {
-            lhs.remainderReportingOverflow(dividingBy: rhs).partialValue
+            let result = lhs.remainderReportingOverflow(dividingBy: rhs)
+            precondition(
+                !result.overflow,
+                rhs == .zero
+                    ? "Division by zero in remainder operation"
+                    : "Division results in an overflow in remainder operation"
+            )
+            return result.partialValue
         }
 
         @inlinable
@@ -106,26 +116,6 @@
         public static prefix func ~ (x: Self) -> Self {
             Self(_low: ~x._low, _high: ~x._high)
         }
-
-        @inlinable
-        public static func >> <RHS: BinaryInteger>(lhs: Self, rhs: RHS) -> Self {
-            lhs &>> Self(truncatingIfNeeded: rhs)
-        }
-
-        @inlinable
-        public static func >>= <RHS: BinaryInteger>(lhs: inout Self, rhs: RHS) {
-            lhs = lhs >> rhs
-        }
-
-        @inlinable
-        public static func << <RHS: BinaryInteger>(lhs: Self, rhs: RHS) -> Self {
-            lhs &<< Self(truncatingIfNeeded: rhs)
-        }
-
-        @inlinable
-        public static func <<= <RHS: BinaryInteger>(lhs: inout Self, rhs: RHS) {
-            lhs = lhs << rhs
-        }
     }
 
     @available(macOS 15.0, iOS 18.0, macCatalyst 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
@@ -151,15 +141,13 @@
 
         @inlinable
         public init<T: BinaryInteger>(truncatingIfNeeded source: T) {
-            let fill: Swift.UInt128 = source < (0 as T) ? ~0 : 0
-            let fillInt = UInt(truncatingIfNeeded: fill)
+            let fillWord: UInt = source < (0 as T) ? ~0 : 0
             var iter = source.words.makeIterator()
-            let w0 = Swift.UInt128(iter.next() ?? fillInt)
-            let w1 = Swift.UInt128(iter.next() ?? fillInt)
-            let w2 = Swift.UInt128(iter.next() ?? fillInt)
-            let w3 = Swift.UInt128(iter.next() ?? fillInt)
-            _low = w0 | (w1 << 64)
-            _high = Swift.Int128(bitPattern: w2 | (w3 << 64))
+            let limbs = _UInt256WordAssembler.assemble256(wordBitWidth: UInt.bitWidth) { _ in
+                iter.next() ?? fillWord
+            }
+            _low = limbs.low
+            _high = Swift.Int128(bitPattern: limbs.high)
         }
 
         @inlinable
@@ -173,7 +161,12 @@
 
         @inlinable
         public static func / (lhs: Self, rhs: Self) -> Self {
-            lhs.dividedReportingOverflow(by: rhs).partialValue
+            let result = lhs.dividedReportingOverflow(by: rhs)
+            precondition(
+                !result.overflow,
+                rhs == .zero ? "Division by zero" : "Division results in an overflow"
+            )
+            return result.partialValue
         }
 
         @inlinable public static func /= (lhs: inout Self, rhs: Self) {
@@ -182,7 +175,14 @@
 
         @inlinable
         public static func % (lhs: Self, rhs: Self) -> Self {
-            lhs.remainderReportingOverflow(dividingBy: rhs).partialValue
+            let result = lhs.remainderReportingOverflow(dividingBy: rhs)
+            precondition(
+                !result.overflow,
+                rhs == .zero
+                    ? "Division by zero in remainder operation"
+                    : "Division results in an overflow in remainder operation"
+            )
+            return result.partialValue
         }
 
         @inlinable public static func %= (lhs: inout Self, rhs: Self) {
@@ -220,32 +220,12 @@
         public static prefix func ~ (x: Self) -> Self {
             Self(_low: ~x._low, _high: ~x._high)
         }
-
-        @inlinable
-        public static func >> <RHS: BinaryInteger>(lhs: Self, rhs: RHS) -> Self {
-            lhs &>> Self(truncatingIfNeeded: rhs)
-        }
-
-        @inlinable
-        public static func >>= <RHS: BinaryInteger>(lhs: inout Self, rhs: RHS) {
-            lhs = lhs >> rhs
-        }
-
-        @inlinable
-        public static func << <RHS: BinaryInteger>(lhs: Self, rhs: RHS) -> Self {
-            lhs &<< Self(truncatingIfNeeded: rhs)
-        }
-
-        @inlinable
-        public static func <<= <RHS: BinaryInteger>(lhs: inout Self, rhs: RHS) {
-            lhs = lhs << rhs
-        }
     }
 
     // MARK: - Words structs
 
-    /// The `BinaryInteger.Words` witness for ``UInt256``: a 4-element
-    /// `RandomAccessCollection` exposing the value as four little-endian `UInt` words
+    /// The `BinaryInteger.Words` witness for ``UInt256``: a platform-width
+    /// `RandomAccessCollection` exposing the value as little-endian `UInt` words
     /// (`Element = UInt`, `Index = Int`).
     ///
     /// Surfaced through ``UInt256/words`` to satisfy `BinaryInteger`. The leading
@@ -256,14 +236,13 @@
         public typealias Element = UInt
         public typealias Index = Int
 
-        @usableFromInline let _w0, _w1, _w2, _w3: UInt
+        @usableFromInline let _low: Swift.UInt128
+        @usableFromInline let _high: Swift.UInt128
 
         @usableFromInline
         init(_ v: UInt256) {
-            self._w0 = UInt(truncatingIfNeeded: v._low)
-            self._w1 = UInt(truncatingIfNeeded: v._low >> 64)
-            self._w2 = UInt(truncatingIfNeeded: v._high)
-            self._w3 = UInt(truncatingIfNeeded: v._high >> 64)
+            self._low = v._low
+            self._high = v._high
         }
 
         @inlinable public var startIndex: Int {
@@ -271,22 +250,22 @@
         }
 
         @inlinable public var endIndex: Int {
-            4
+            256 / UInt.bitWidth
         }
 
         @inlinable
         public subscript(position: Int) -> UInt {
-            switch position {
-            case 0: return _w0
-            case 1: return _w1
-            case 2: return _w2
-            default: return _w3
-            }
+            _UInt256WordAssembler.word256(
+                lowLimb: _low,
+                highLimb: _high,
+                index: position,
+                wordBitWidth: UInt.bitWidth
+            )
         }
     }
 
-    /// The `BinaryInteger.Words` witness for ``Int256``: a 4-element
-    /// `RandomAccessCollection` exposing the two's-complement representation as four
+    /// The `BinaryInteger.Words` witness for ``Int256``: a platform-width
+    /// `RandomAccessCollection` exposing the two's-complement representation as
     /// little-endian `UInt` words (`Element = UInt`, `Index = Int`).
     ///
     /// Surfaced through ``Int256/words`` to satisfy `BinaryInteger`. The leading
@@ -297,14 +276,13 @@
         public typealias Element = UInt
         public typealias Index = Int
 
-        @usableFromInline let _w0, _w1, _w2, _w3: UInt
+        @usableFromInline let _low: Swift.UInt128
+        @usableFromInline let _high: Swift.UInt128
 
         @usableFromInline
         init(_ v: Int256) {
-            self._w0 = UInt(truncatingIfNeeded: v._low)
-            self._w1 = UInt(truncatingIfNeeded: v._low >> 64)
-            self._w2 = UInt(truncatingIfNeeded: v._high)
-            self._w3 = UInt(truncatingIfNeeded: v._high >> 64)
+            self._low = v._low
+            self._high = Swift.UInt128(bitPattern: v._high)
         }
 
         @inlinable public var startIndex: Int {
@@ -312,17 +290,17 @@
         }
 
         @inlinable public var endIndex: Int {
-            4
+            256 / UInt.bitWidth
         }
 
         @inlinable
         public subscript(position: Int) -> UInt {
-            switch position {
-            case 0: return _w0
-            case 1: return _w1
-            case 2: return _w2
-            default: return _w3
-            }
+            _UInt256WordAssembler.word256(
+                lowLimb: _low,
+                highLimb: _high,
+                index: position,
+                wordBitWidth: UInt.bitWidth
+            )
         }
     }
 
@@ -339,7 +317,7 @@
         @inlinable
         public static func * (lhs: Self, rhs: Self) -> Self {
             let result = lhs.multipliedReportingOverflow(by: rhs)
-            precondition(!result.overflow, "arithmetic overflow: '\(lhs)' * '\(rhs)' as 'UInt256'")
+            precondition(!result.overflow, "Multiplication overflow")
             return result.partialValue
         }
 
@@ -364,7 +342,7 @@
         @inlinable
         public static func * (lhs: Self, rhs: Self) -> Self {
             let result = lhs.multipliedReportingOverflow(by: rhs)
-            precondition(!result.overflow, "arithmetic overflow: '\(lhs)' * '\(rhs)' as 'Int256'")
+            precondition(!result.overflow, "Multiplication overflow")
             return result.partialValue
         }
 

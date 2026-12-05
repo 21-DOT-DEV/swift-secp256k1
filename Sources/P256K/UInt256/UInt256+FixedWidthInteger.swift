@@ -124,12 +124,12 @@
             var q = Self.zero
             var r = dividend.high
             for i in stride(from: 255, through: 0, by: -1) {
-                let bit: Self = (dividend.low >> i) & 1
+                let bit: Self = (dividend.low &>> Self(i)) & 1
                 let topBit = r._high >> 127 // non-zero if shifting r left would overflow 256 bits
-                r = (r << 1) | bit
+                r = (r &<< Self(1)) | bit
                 if topBit != 0 || r >= self {
                     r &-= self
-                    q |= (Self(1) << i)
+                    q |= (Self(1) &<< Self(i))
                 }
             }
             return (q, r)
@@ -137,7 +137,7 @@
 
         @inlinable
         public static func &<< (lhs: Self, rhs: Self) -> Self {
-            let s = Int(rhs._low) & 255
+            let s = Int(truncatingIfNeeded: rhs._low) & 255
             guard s != 0 else { return lhs }
             if s < 128 {
                 return Self(_low: lhs._low &<< s, _high: (lhs._high &<< s) | (lhs._low &>> (128 - s)))
@@ -154,7 +154,7 @@
 
         @inlinable
         public static func &>> (lhs: Self, rhs: Self) -> Self {
-            let s = Int(rhs._low) & 255
+            let s = Int(truncatingIfNeeded: rhs._low) & 255
             guard s != 0 else { return lhs }
             if s < 128 {
                 return Self(_low: (lhs._low &>> s) | (lhs._high &<< (128 - s)), _high: lhs._high &>> s)
@@ -252,7 +252,7 @@
             if self == .min, rhs == (-1 as Self) {
                 return (self, true)
             }
-            return (dividingFullWidth((high: _high < 0 ? -1 : 0, low: magnitude)).quotient, false)
+            return (rhs.dividingFullWidth((high: _high < 0 ? -1 : 0, low: UInt256(bitPattern: self))).quotient, false)
         }
 
         public func remainderReportingOverflow(dividingBy rhs: Self) -> (partialValue: Self, overflow: Bool) {
@@ -260,7 +260,7 @@
             if self == .min, rhs == (-1 as Self) {
                 return (.zero, true)
             }
-            return (dividingFullWidth((high: _high < 0 ? -1 : 0, low: magnitude)).remainder, false)
+            return (rhs.dividingFullWidth((high: _high < 0 ? -1 : 0, low: UInt256(bitPattern: self))).remainder, false)
         }
 
         public func dividingFullWidth(_ dividend: (high: Self, low: Self.Magnitude)) -> (quotient: Self, remainder: Self) {
@@ -284,14 +284,21 @@
             }
             let (q, r) = absSelf.dividingFullWidth((high: unsignedHigh, low: unsignedLow))
             let negResult = negSelf != negDividend
-            let quotient = negResult ? Int256(bitPattern: ~q &+ 1) : Int256(bitPattern: q)
+            let quotient: Self
+            if negResult {
+                precondition(q <= Self.min.magnitude, "Quotient overflow")
+                quotient = Int256(bitPattern: ~q &+ 1)
+            } else {
+                precondition(q <= Self.max.magnitude, "Quotient overflow")
+                quotient = Self(q)
+            }
             let remainder = negDividend ? Int256(bitPattern: ~r &+ 1) : Int256(bitPattern: r)
             return (quotient, remainder)
         }
 
         @inlinable
         public static func &<< (lhs: Self, rhs: Self) -> Self {
-            let s = Int(rhs._low) & 255
+            let s = Int(truncatingIfNeeded: rhs._low) & 255
             guard s != 0 else { return lhs }
             let lo = lhs._low, hi = lhs._high
             let uHi = Swift.UInt128(bitPattern: hi)
@@ -310,7 +317,7 @@
 
         @inlinable
         public static func &>> (lhs: Self, rhs: Self) -> Self {
-            let s = Int(rhs._low) & 255
+            let s = Int(truncatingIfNeeded: rhs._low) & 255
             guard s != 0 else { return lhs }
             let lo = lhs._low, hi = lhs._high
             let uHi = Swift.UInt128(bitPattern: hi)
