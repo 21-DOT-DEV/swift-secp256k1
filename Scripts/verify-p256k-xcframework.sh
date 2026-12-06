@@ -83,10 +83,29 @@ for dest in "$@"; do
     xcodebuild build-for-testing -scheme "$scheme" -destination "generic/platform=$dest" -derivedDataPath "$WORKDIR/dd" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO -quiet
 done
 
-# How the bundle records a run that failed before any test code ran: an xctest process error (testName) whose text
-# says the runner never connected or the device couldn't be prepared (failureText). Update if Xcode rewords them.
+# Simulator faults the result bundle recorded on the xcode-27 images (Xcode 27.0), where a run never reached test code:
+# an xctest process error (testName) whose whole failureText matches one of these regexes. Anything else fails the leg
+# at once. A crash in the artifact recorded its own text there: an abort while the test bundle loads ("The test runner
+# crashed while preparing to run tests"), a missing library ("Failed to load the test bundle"), or a crash inside a
+# test ("Crash: xctest at …"). A crash signal other than term or kill is never on the list. Add an entry only from a bundle
+# that recorded it, and update the list if Xcode rewords them.
 xctest_fault_name='^xctest( \([0-9]+\))? encountered an error$'
-xctest_fault_text='before establishing connection|Failed to establish communication with the test runner|Failed to prepare device'
+xctest_fault_texts=(
+    # The runner never connected and was terminated, or exited cleanly before connecting. SIGKILL comes from the system
+    # (here while CoreSimulator re-staged the runtime), never from the artifact's code.
+    'Early unexpected exit, operation never finished bootstrapping - no restart will be attempted\. \(Underlying Error: Test crashed with signal term before establishing connection\.\)'
+    'Early unexpected exit, operation never finished bootstrapping - no restart will be attempted\. \(Underlying Error: Test crashed with signal kill while preparing to run tests\.\)'
+    'Early unexpected exit, operation never finished bootstrapping - no restart will be attempted\. \(Underlying Error: The test runner exited with code 0 before establishing connection\.\)'
+    'The test runner hung before establishing connection\.'
+    'Failed to establish communication with the test runner\. \(Underlying Error: Channel disconnected\)'
+    # The runtime's disk image was being re-staged as the device booted.
+    "Failed to prepare device '[^']+' for impending launch\. \(Underlying Error: Unable to locate launchd_sim in [\s\S]*\)"
+    'Failed to install or launch the test runner\. \(Underlying Error: Unable to boot device because we cannot determine the runtime bundle\. No such file or directory\)'
+    'Failed to establish communication with the test runner\. \(Underlying Error: Timed out waiting [0-9]+ seconds for simulator to boot, current state is [0-9]+\.\)'
+)
+# A crashing runner leaves an xctest crash report here, which no listed fault did; one written during a run overrides
+# its text, so a crash that a later Xcode words like a fault still fails at once.
+crash_reports="$HOME/Library/Logs/DiagnosticReports"
 # Runs per leg while every failure is such a fault: on the 20261123 xcode-27 image one VM in ten hit two in a row.
 max_attempts=3
 # A runtime disk image CoreSimulator is deleting or copying takes its runtime out of `simctl list` for 20–40 s;
@@ -96,9 +115,18 @@ settle_poll=5
 
 # settle_runtime_images <SDK name>
 settle_runtime_images() {
-    local waited=0
-    while xcrun simctl runtime list -j 2>/dev/null | jq -e --arg p "com.apple.platform.$1" '
-        any(.[]; .platformIdentifier == $p and ((.state // "Ready") | . != "Ready" and (startswith("Unusable") | not)))' >/dev/null; do
+    local waited=0 busy
+    while :; do
+        # Unreadable image state is not "all Ready": say so, then select without waiting.
+        busy=$({ xcrun simctl runtime list -j | jq --arg p "com.apple.platform.$1" '
+            any(.[]; .platformIdentifier == $p and ((.state // "Ready") | . != "Ready" and (startswith("Unusable") | not)))'
+        } 2>"$WORKDIR/runtime-list.err") || busy=''
+        if [[ $busy != true && $busy != false ]]; then
+            echo "warning: could not read runtime image states; selecting without waiting for re-staging" >&2
+            cat "$WORKDIR/runtime-list.err" >&2
+            return 0
+        fi
+        [[ $busy == true ]] || break
         if ((waited >= settle_limit)); then
             echo "warning: $1 runtime images still re-staging after ${settle_limit}s; continuing" >&2
             return 0
@@ -158,7 +186,7 @@ select_simulator() {
 
 run_simulator_leg() {
     local dest=$1 platform=$2 sdk_name=$3 prefix=$4
-    local sim state version label pin='' result attempt rc summary fault
+    local sim state version label pin='' result attempt rc summary fault report
     command -v jq >/dev/null || die "jq is required to select and judge the simulator runs"
     # -collect-test-diagnostics never: skip the simulator sysdiagnose a failing test otherwise waits on.
     result="$WORKDIR/$platform-simulator.xcresult"
@@ -167,6 +195,7 @@ run_simulator_leg() {
         pin=$version
         echo "consumer test: $dest ($label)"
         rm -rf "$result"
+        touch "$WORKDIR/run-started"
         rc=0
         xcodebuild test-without-building -scheme "$scheme" -destination "platform=$dest,id=$sim" -derivedDataPath "$WORKDIR/dd" -resultBundlePath "$result" -collect-test-diagnostics never -quiet || rc=$?
 
@@ -180,12 +209,22 @@ run_simulator_leg() {
         # A run that failed before any test code ran is a simulator fault seen on fresh CI VMs, not a verdict: retry it,
         # but only when every recorded failure is one, so a real test failure can't be retried into a pass.
         fault=no
-        jq -e --arg name "$xctest_fault_name" --arg text "$xctest_fault_text" '(.passedTests // 0) == 0
-            and ([.testFailures[]?] | length > 0 and all(.[]; (.testName // "" | test($name)) and (.failureText // "" | test($text))))' \
-            <<<"$summary" >/dev/null && fault=yes
+        jq -e --arg name "$xctest_fault_name" '(.passedTests // 0) == 0
+            and ([.testFailures[]?] | length > 0 and all(.[]; (.testName // "" | test($name))
+                and ((.failureText // "") as $text | any($ARGS.positional[]; . as $re | $text | test("\\A(?:\($re))\\z")))))' \
+            --args "${xctest_fault_texts[@]}" <<<"$summary" >/dev/null && fault=yes
+        if [[ $fault == yes ]]; then
+            report=$(find "$crash_reports" -maxdepth 1 -name 'xctest-*.ips' -newer "$WORKDIR/run-started" 2>/dev/null |
+                head -1) || true
+            if [[ -n "$report" ]]; then
+                echo "xctest wrote a crash report during the run, so it crashed rather than faulted: $report" >&2
+                fault=no
+            fi
+        fi
         if [[ $fault == yes ]] && ((attempt < max_attempts)); then
             echo "warning: $dest test run failed before any test ran; retrying (run $((attempt + 1)) of $max_attempts)" >&2
-            # Reboot fresh and re-pick on the same runtime: the fault can leave this device half-booted.
+            # Re-pick on the same runtime. A device this run booted is shut down first, since the fault can leave it
+            # half-booted; one that was already booted when picked is reused as is.
             release_simulator "$sim"
         elif [[ $fault == yes ]]; then
             echo "error: $dest consumer test failed before any test ran on all $max_attempts runs (xcodebuild exit $rc)" >&2
