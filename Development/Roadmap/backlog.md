@@ -1,9 +1,21 @@
 # Backlog: Future Consideration
 
 **Purpose**: Items deferred for future consideration, not currently scheduled as phases  
-**Last Updated**: 2026-11-16
+**Last Updated**: 2026-12-05
 
 > Items with strong downstream demand were **promoted to first-class phases** (see [roadmap](README.md)): adaptor signatures & MuSig2-L2 (Phase 6), HD-wallet / BIP-32 serialization (Phase 7), Cashu BDHKE + DLEQ (Phase 8), Silent Payments & ellswift (Phase 10), FROST & half-aggregation (Phase 11). General-purpose crypto (ChaCha20, AES, scrypt, SHA-3) is **sourced from swift-openssl** per the Package Separation section — not a backlog item.
+
+---
+
+## Tooling: strict SwiftLint policy and baseline cleanup
+
+**Status**: Deferred — policy decision required; documented during the `DIVIDE-BY-INT256` self-review on 2026-12-05
+
+**Priority**: Medium — the strict pre-commit lint gate is red independent of any one feature, so maintainers must either bypass it or mix large style-only corrections into otherwise focused work
+
+**Notes**: Evidence, not inference: `.build/swiftlint/out/Products/Debug/swiftlint lint --strict --no-cache --reporter xcode` exited 2 with **2,367 serious violations in 72 files** (log SHA-256 `10579dfacfca7614925caa16596ba74b441a3193ff0364ab66432c5e42b5bd97`). The seven UInt256 production/regression files reviewed for the 256-bit repair account for **402** of those violations: 350 in the four production files and 52 across `_UInt256WordAssembler.swift` plus the three regression suites. Their dominant rules are `identifier_name` (196), `explicit_type_interface` (101), `explicit_acl` (43), and `attributes` (27); `type_contents_order` contributes 19. The conflict is therefore project-wide and pre-existing, not evidence that the arithmetic repair is wrong. The useful policy question is also concrete: `identifier_name` is configured with an error below four characters, which collides with conventional fixed-width arithmetic names such as `q`, `r`, `lo`, `hi`, `lhs`, and `rhs`; `explicit_acl`/`explicit_top_level_acl` collide with the deliberately concise bare Swift Testing suite shape; and `explicit_type_interface`, `attributes`, and `type_contents_order` would require broad mechanical rewrites in bit-manipulation code whose layout sometimes communicates semantics. **Suggested fix**: handle this as its own lint-policy spec or ADR before any cleanup commit. First decide which rules are intended to be normative for fixed-width arithmetic and Swift Testing suites. Prefer narrowly scoped configuration over cosmetic rewrites where the rule is a poor fit — for example, add exact mathematical names or precise regular expressions to `identifier_name.excluded`, and consider SwiftLint nested `.swiftlint.yml` files for focused subtrees (SwiftLint merges at most one nested configuration per file, and nested configurations cannot be used together with a `--config` override). Do not solve the conflict by globally weakening every rule or scattering blanket file-level disables. If the maintainer instead chooses strict compliance, split mechanical access-level, type-annotation, attribute-order, and declaration-order rewrites into dedicated style commits after the policy decision, never inside arithmetic fixes.
+
+**Acceptance**: The chosen policy is recorded in a spec or ADR; the strict lint command's baseline is either clean or has an explicit, reviewed suppression mechanism; any necessary style rewrite is separated from functional commits; `swift test --traits default,uint256` remains green after the cleanup.
 
 ---
 

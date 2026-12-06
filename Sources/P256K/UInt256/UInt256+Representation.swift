@@ -127,8 +127,9 @@
                 source.signum() >= 0 && source.bitWidth <= Self.bitWidth + 1,
                 "integer overflow: '\(source)' as 'UInt256'"
             )
-            _low = Swift.UInt128(source[0]) | (Swift.UInt128(source[1]) << 64)
-            _high = Swift.UInt128(source[2]) | (Swift.UInt128(source[3]) << 64)
+            let limbs = _UInt256WordAssembler.assemble256(wordBitWidth: UInt.bitWidth) { source[$0] }
+            _low = limbs.low
+            _high = limbs.high
         }
     }
 
@@ -142,10 +143,9 @@
                 source.bitWidth <= Self.bitWidth,
                 "integer overflow: '\(source)' as 'Int256'"
             )
-            let fill: Swift.UInt128 = source.signum() < 0 ? ~0 : 0
-            _low = Swift.UInt128(source[0]) | (Swift.UInt128(source[1]) << 64)
-            let w2 = Swift.UInt128(source[2]) | (Swift.UInt128(source[3]) << 64)
-            _high = Swift.Int128(bitPattern: source.bitWidth < Self.bitWidth ? w2 : fill)
+            let limbs = _UInt256WordAssembler.assemble256(wordBitWidth: UInt.bitWidth) { source[$0] }
+            _low = limbs.low
+            _high = Swift.Int128(bitPattern: limbs.high)
         }
     }
 

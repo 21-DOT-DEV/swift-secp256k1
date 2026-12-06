@@ -168,6 +168,8 @@ analyzer_rules:
   - unused_import
 
 # configurable rules can be customized from this configuration file
+file_header:
+  required_pattern: '//  (Modifications )?Copyright \(c\) [0-9]{4}(-[0-9]{4})? Timechain Software Initiative, Inc\.\n//  Distributed under the MIT software license\n//\n//  See the accompanying file LICENSE for information'
 # binary rules can set their severity level
 force_cast: warning # implicitly
 force_try:
