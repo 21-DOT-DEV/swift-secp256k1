@@ -19,6 +19,30 @@
 
 ---
 
+## Tooling: benchmark regression-gate enforcement and same-runner methodology
+
+**Status**: Deferred — separate infrastructure pull request decided during the `DIVIDE-BY-INT256` review on 2026-12-05
+
+**Priority**: High — pull-request benchmark comments can currently display large median regressions beside a green “No regressions detected” verdict, so reviewers may merge performance or cryptographic-arithmetic changes on misleading evidence
+
+**Notes**: Evidence, not inference: `.github/workflows/benchmark-pr.yml` runs `swift package benchmark baseline compare main pr --no-progress --format markdown` and treats its exit status as the regression gate. In the pinned `package-benchmark` tool, `baseline compare` only renders the delta report; threshold evaluation and nonzero regression exits live in the separate `baseline check` command, matching the upstream CI example that runs `baseline check main pull_request` before using `baseline compare` for display. The comparison methodology is independently weak: `benchmark-main.yml` stores a `main` artifact from a prior hosted run, while `benchmark-pr.yml` measures the pull request later on another hosted runner, so the comparison mixes machine, load, compiler-layout, and time effects with the code delta. Industry continuous-benchmarking practice favors measuring baseline and candidate back-to-back on the same runner, repeating or interleaving enough runs to estimate noise, and gating only on statistically or operationally meaningful regressions. A same-machine macOS/arm64 reproduction on 2026-12-05 — merge-base `c1b8bb8e` versus `9c7393e1`, Swift 6.3.3, 10,000 samples per operation — did **not** reproduce the reported addition, subtraction, multiplication, or modular-addition median regressions (all four medians were unchanged); it is evidence against the hosted comparison, not a substitute for a repeated noise-floor study. The same probe also showed that `baseline check` can exit nonzero with `benchmarkThresholdImprovement` when the candidate is better, so the workflow must distinguish regression exits from improvement exits deliberately rather than treating every nonzero result as a failure. **Suggested fix**: implement this as a focused infrastructure pull request, not inside an arithmetic or feature repair. Build and benchmark both the base commit and the pull-request commit in the same job on the same runner, close together in time; run `baseline check main pr` before `baseline compare main pr`; keep the compare output as the human-readable report; measure the noise floor by comparing identical code against itself; and document whether the stored-main artifact remains useful as an advisory trend signal or is removed from pull-request gating. If same-runner measurement is judged too costly, the cached-baseline comparison must be explicitly advisory rather than a pass/fail gate. Follow `.github/AGENTS.md`: least-privilege permissions, no unnecessary third-party actions, and no broader workflow permissions.
+
+**Acceptance**: A deliberate regression fixture fails the pull-request benchmark job through `baseline check`; the human-readable comparison still posts; an identical-code comparison documents the measured noise floor; baseline and candidate measurements come from the same runner in the same job unless a written exception makes the result advisory-only; the arithmetic pull request's benchmark evidence is rerun after the infrastructure repair before any optimization decision relies on it.
+
+---
+
+## Tooling: benchmark package trait/linker behavior under Swift 6.4
+
+**Status**: Deferred — discovered during the 2026-12-05 same-machine benchmark reproduction; requires a focused toolchain audit
+
+**Priority**: Medium — the benchmark package cannot currently be reproduced locally with the Xcode 27 / Swift 6.4 toolchain generation, even though that is the generation now installed for other project verification work
+
+**Notes**: Evidence, not inference: with Xcode 27.2 / Swift 6.4.2, `swift package --allow-writing-to-package-directory benchmark baseline update …` in `Projects/` failed while linking `UInt256Benchmarks` with missing MuSig and Schnorr C symbols; the same worktrees built and ran under Xcode 26.6 / Swift 6.3.3. This matches the root `AGENTS.md` warning that Swift 6.4 command-line builds define the `Xcode` compilation condition, causing `#if Xcode || ENABLE_MODULE_*` source guards to compile module code regardless of the selected package traits; `Projects/Package.swift` enables only the `uint256` trait, so Swift code for trait-gated modules can be compiled without the matching trait-gated C configuration and fail at link time. **Suggested fix**: audit the benchmark package and trait guard design together rather than papering over one missing symbol. Candidate resolutions include enabling the complete trait set the Swift 6.4 compilation-condition behavior now compiles, narrowing the benchmark target's imports and compiled surface, or revising the `Xcode` workaround now that its meaning changed in Swift 6.4. Choose only after checking the minimum supported toolchain and the CI matrix; do not edit vendored C sources.
+
+**Acceptance**: `swift package benchmark` builds and runs under a documented current Xcode 27 / Swift 6.4-generation toolchain as well as the Swift 6.3-generation toolchain used for the 2026-12-05 reproduction; the enabled package traits match the benchmark target's actual compiled surface; the chosen behavior is documented in `Projects/README.md` or the relevant AGENTS file.
+
+---
+
 ## Tooling: Mermaid diagram validation in CI
 
 **Status**: Deferred — specced separately, not part of spec 004's wave
@@ -114,6 +138,46 @@ General-purpose structures supporting specific BIPs (in-repo vs recommend-extern
 ---
 
 ## Hardening
+
+### UInt256 branchless long-division prototype
+
+**Status**: Deferred — separate experiment decided during the `DIVIDE-BY-INT256` review on 2026-12-05; deliberately excluded from the arithmetic correctness pull request
+
+**Priority**: Low — defense-in-depth only while `UInt256` remains a documented general-purpose variable-time integer; it cannot make the type safe for secret scalars by itself
+
+**Notes**: The unsigned long-division loop already runs for a fixed 256 iterations, but each iteration branches on whether the running remainder is large enough to subtract the divisor. The low-cost prototype is narrow: always compute the subtraction candidate, use a borrow/carry-derived mask to select either the reduced or unreduced remainder, and select the corresponding quotient bit without a source-level branch. This does **not** address the divisor-size fast path, native `UInt128` division timing, comparisons, modular reduction, signed arithmetic, or secret shift amounts, so the result must never be documented as constant-time. Industry evidence also warns that LLVM can transform apparently branchless source back into branches; source shape alone is not evidence. Validation therefore follows the hybrid validation contract agreed on 2026-12-05: source audit, targeted release-mode machine-instruction inspection on each claimed platform, and a small fixed-versus-random statistical timing experiment whose result is treated as leakage-detection evidence rather than proof. Measure the performance cost in the same experiment; branchless conditional subtraction does more work by design and may be a deliberate rejection outcome. Do not weaken the corrected public smart-shift, division-by-zero, overflow, or word-width semantics to reduce that cost.
+
+**Acceptance**: A dedicated experiment or spec records the exact patch, correctness tests, release-mode instruction evidence, timing methodology and measurements, and performance delta; any merged documentation claims only narrow leakage reduction for inspected builds; `swift test --traits default,uint256` remains green; the maintainer explicitly accepts or rejects the measured performance/security trade-off.
+
+### UInt256 timing-leak surface inventory and selective hardening disposition
+
+**Status**: Deferred — audit follow-up to the `DIVIDE-BY-INT256` review; no production rewrite is authorized by this entry
+
+**Priority**: Low — useful for informed defense-in-depth and future API design, but secondary to the explicit non-secret contract
+
+**Notes**: Inventory the remaining operand-dependent timing surface before choosing more hardening: equality and comparison currently use ordinary Boolean short-circuit/conditional logic; modular addition and reduction branch on overflow and comparisons; signed arithmetic branches on signs; regular shifts branch on shift amounts; division has both a divisor-size fast path and native `UInt128` division. Classify each site by whether the varying input is normally public (for example loop-index shift amounts), whether a branchless replacement is algorithmically meaningful, and whether the cost is bounded. Do not treat `addMod`/`mulMod` as easy candidates: they accept arbitrary unreduced operands, so general division/reduction remains value-dependent even if one conditional subtraction is made branchless. The useful output is a disposition table — prototype, reject as misleading, reject as too costly, or defer to a secret-safe API — not a blanket branchless rewrite.
+
+**Acceptance**: The audit publishes a per-operation timing-surface table with a documented disposition for equality, comparison, division, modular arithmetic, signed operations, and shifts; every accepted prototype inherits the branchless-division validation requirements; rejected sites record why partial hardening would be misleading or disproportionate.
+
+### UInt256 secret-scalar API-boundary documentation
+
+**Status**: Deferred — documentation/misuse-resistance follow-up identified during the `DIVIDE-BY-INT256` review
+
+**Priority**: Medium — the current wording is easy to misread even though the warning itself is correct
+
+**Notes**: `UInt256` is described as the natural Swift representation for a secp256k1 private-key scalar or field element, while the same documentation correctly warns that operations are not constant-time and must not be used for secret scalar arithmetic. `P256K.Signing.PrivateKey.init(_ staticInt: UInt256, format:)` also imports the integer's raw bytes directly into a private key. That initializer is a representation conversion rather than scalar arithmetic, but the combination can invite users to construct or manipulate secrets in a type explicitly unsuited to secret arithmetic. Clarify the boundary without breaking API: the integer may represent a scalar-sized value or a test/public constant, the private-key initializer imports an already-formed 32-byte scalar, and callers must not use `UInt256` operations as a replacement for `libsecp256k1`'s constant-time scalar or field arithmetic. Consider adding the warning directly to the initializer and removing wording that sounds like an endorsement of secret arithmetic. Any deprecation or API redesign needs its own spec.
+
+**Acceptance**: The type documentation and private-key initializer together state the boundary unambiguously; examples do not imply secret scalar arithmetic is safe; users are directed to the upstream constant-time implementation for secret operations; no constant-time claim is added for `UInt256` itself.
+
+### Secret-safe fixed-width modular arithmetic API
+
+**Status**: Deferred — long-term design direction; not a retrofit of `UInt256` and not currently scheduled
+
+**Priority**: Low — no verified downstream consumer requirement yet, and existing secret scalar arithmetic is already delegated to the upstream C implementation
+
+**Notes**: If the package ever needs public secret-safe modular arithmetic in Swift, industry practice points to a separately designed cryptographic type rather than gradual mutation of a general-purpose integer: fixed or explicitly announced limb width, operands constrained to a known modulus, fixed iteration counts, branchless conditional selection, Montgomery or Barrett reduction instead of general division, explicit variable-time API names where timing depends on public parameters, and per-architecture validation. Swift currently lacks a stable source-level intrinsic equivalent to the proposed LLVM constant-time selection primitive, and even that primitive would cover selection rather than a complete division or reduction algorithm. The first task is therefore a threat-model and consumer-demand spec, not implementation. It should compare three outcomes: delegate to `libsecp256k1` and expose no general secret arithmetic; implement a narrowly scoped fixed-modulus API with documented platform validation; or explicitly decline the feature. Do not use partial `UInt256` hardening as the justification for claiming this capability.
+
+**Acceptance**: A spec records the threat model, consumer demand, API boundary, constant-time meaning, validation plan, and performance budget, then chooses delegation, scoped implementation, or explicit rejection; any implementation claim is supported by generated-code inspection plus deterministic/static or statistical timing evidence appropriate to the claimed platforms.
 
 ### Fixed-size input validation across the C boundary
 

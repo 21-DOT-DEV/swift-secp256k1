@@ -49,4 +49,5 @@ The table below is generated from those frontmatter blocks. Do not hand-edit it.
 | 0007 | [Vendored upstream sources are synced by vendir, with updates produced by a centralized org updater](0007-vendir-updates-via-central-org-repo.md) | Accepted | 2026-10-11 |
 | 0008 | [ZKP products are removed; shared sources fold into the single P256K target](0008-zkp-products-removed-shared-sources-folded-into-p256k.md) | Accepted | 2026-10-16 |
 | 0009 | [libsecp256k1 lookup tables default to the small mobile profile, with performance and lite profiles as opt-in package traits](0009-libsecp256k1-table-profiles-small-default-with-trait-opt-ins.md) | Accepted | 2026-11-28 |
+| 0010 | [CocoaPods distribution is retired; manual XCFramework releases remain supported](0010-cocoapods-distribution-retired.md) | Accepted | 2026-12-06 |
 <!-- END GENERATED INDEX -->
