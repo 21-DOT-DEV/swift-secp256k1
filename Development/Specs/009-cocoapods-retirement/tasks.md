@@ -30,14 +30,14 @@ render-reviewed.
 
 ## Publishing machinery removal
 
-- [ ] T002 Delete the operational publication surface: remove
+- [x] T002 Delete the operational publication surface: remove
   `Projects/swift-secp256k1.podspec` and the complete `Deploy to Cocoapods`
   step from `.github/workflows/xcframework-release.yml`; correct the upload
   comment that describes podspec digest pinning. Do not alter release triggers,
   permissions, archive creation, license packaging, artifact verification, or
   release-asset upload · `Projects/swift-secp256k1.podspec`,
   `.github/workflows/xcframework-release.yml`
-- [ ] T003 Remove stale current-support references from project machinery and
+- [x] T003 Remove stale current-support references from project machinery and
   governance text: reword the podspec parenthetical in the prelink comment,
   drop CocoaPods as a current `Projects/` purpose, and correct spec 004's
   forward-looking Podfile-pin release instruction. Historical entries remain
@@ -51,7 +51,7 @@ render-reviewed.
 
 ## Migration communication
 
-- [ ] T004 Add the dedicated CocoaPods migration article and catalog wiring.
+- [x] T004 Add the dedicated CocoaPods migration article and catalog wiring.
   It must cover full removal with `pod deintegrate`, partial removal when other
   dependencies still require CocoaPods, SwiftPM as the primary target, manual
   XCFramework installation as the secondary target, archive-hash verification,
@@ -59,7 +59,7 @@ render-reviewed.
   checksum-mismatch warning ·
   `Sources/P256K/P256K.docc/MigratingFromCocoaPods.md`,
   `Sources/P256K/P256K.docc/P256K.md`
-- [ ] T005 Update current user/security/release surfaces: README installation
+- [x] T005 Update current user/security/release surfaces: README installation
   and binary-artifact prose, GettingStarted's installation alternatives,
   MigratingToP256K's CocoaPods section, SECURITY.md's supported-fix channel,
   and the `[Unreleased]` changelog entry. Historical changelog entries stay
@@ -74,13 +74,14 @@ migration guidance; the `0.24.0` warning names both exact hashes.
 
 ## Repository verification
 
-- [ ] T006 Run repository verification: `swift build`; `swift test`;
+- [x] T006 Run repository verification: `swift build`; `swift test`;
   `swift test --package-path Development/Tools`;
   `swift run --package-path Development/Tools plans --check`;
   `vale Development/`; P256K DocC generation with analysis and
-  warnings-as-errors; a disposable SwiftPM consumer build; and the operational-
-  machinery machine search from plan §5 · repository-wide
-- [ ] T007 Prove the retained manual binary lane: run
+  warnings-as-errors; a disposable SwiftPM consumer build; migration-guide
+  fixture validation for both CocoaPods-removal command paths where tooling
+  permits; and the operational-machinery machine search from plan §5 · repository-wide
+- [x] T007 Prove the retained manual binary lane: run
   `Scripts/verify-p256k-xcframework.sh` against the downloaded current artifact
   or a locally rebuilt artifact for all seven shipped platform slices, and
   confirm the release workflow still contains the build/license/verify/upload

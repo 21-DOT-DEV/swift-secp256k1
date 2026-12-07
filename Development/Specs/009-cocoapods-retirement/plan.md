@@ -2,7 +2,7 @@
 feature: 009
 title: Retire CocoaPods distribution while preserving manual XCFramework releases
 phase: null
-status: Planned
+status: Implemented
 updated: 2026-12-06
 adrs: [0010]
 ---
@@ -18,6 +18,11 @@ verification gate remain supported. SwiftPM is primary, manual XCFramework
 installation secondary; published versions and project history are preserved.
 Tooling/release-governance work, no roadmap phase. Produces [ADR 0010](../../ADRs/0010-cocoapods-distribution-retired.md).
 Ordered work: [tasks.md](./tasks.md). Evidence: [research.md](./research.md).
+
+When this change merges, the repository-side retirement is complete, but the
+owner-only external shutdown remains outstanding: registry deprecation,
+`0.25.1` release-body annotation, session cleanup, and stored-token deletion
+(T008–T009 and the unticked owner checks in §5).
 
 ## 1. Goal & success criteria
 
@@ -70,9 +75,6 @@ changelog entry; producing this plan and ADR 0010; verification of the resulting
   packaging, or release upload behavior.
 - Asking CocoaPods staff for bespoke metadata wording or server-side session
   invalidation — optional, not required by the chosen self-service end state.
-- The unrelated jury/review and roadmap work in the working tree — maintainer-owned
-  and outside this feature's implementation. If staged in the same review batch,
-  it is not part of the spec-009 document set and should be committed separately.
 
 ## 3. Design
 
@@ -172,23 +174,28 @@ local verification → owner-only external shutdown. Full review slices:
    that still treat CocoaPods publication as current.
 3. Add the migration article and update README/DocC/security/changelog surfaces.
 4. Verify package build/test, planning checks, documentation generation, manual
-   binary verification, and the operational-machinery machine search.
+   binary verification, migration-removal fixtures, and the operational-machinery
+   machine search.
 5. After maintainer review and merge, the owner performs the external shutdown
    sequence in the order recorded in §3.
 
 ## 5. Verification
 
-- [ ] `swift build` and `swift test` pass.
-- [ ] `swift test --package-path Development/Tools`,
+- [x] `swift build` and `swift test` pass.
+- [x] `swift test --package-path Development/Tools`,
       `swift run --package-path Development/Tools plans --check`, and
       `vale Development/` pass.
-- [ ] P256K DocC generation with analysis and warnings-as-errors passes,
+- [x] P256K DocC generation with analysis and warnings-as-errors passes,
       including the new migration article.
-- [ ] A disposable SwiftPM consumer resolves and builds the documented package
+- [x] A disposable SwiftPM consumer resolves and builds the documented package
       dependency.
-- [ ] `Scripts/verify-p256k-xcframework.sh` passes against a shipped or locally
+- [x] Throwaway Xcode/CocoaPods fixtures validate the migration guide's partial
+      and complete removal command paths in isolated temporary projects; menu-driven
+      Xcode package-addition steps are validated indirectly through project state
+      and builds rather than literal GUI automation.
+- [x] `Scripts/verify-p256k-xcframework.sh` passes against a shipped or locally
       rebuilt `P256K.xcframework` for every shipped platform slice.
-- [ ] Machine search finds no `pod trunk push`, `pod spec lint`, or
+- [x] Machine search finds no `pod trunk push`, `pod spec lint`, or
       `COCOAPODS_TRUNK_TOKEN` in operational areas (`.github/`, `Projects/`,
       `Scripts/`, `Sources/`, `README.md`, `SECURITY.md`, and root operational files
       including `Package.swift`, `bitrise.yml`, `lefthook.yml`, `vendir*.yml`, and
@@ -224,10 +231,6 @@ local verification → owner-only external shutdown. Full review slices:
 - **Documentation search surfaces may lag the repository.** Mitigation: annotate
   the `0.25.1` GitHub release body with a direct migration link rather than
   relying only on regenerated documentation.
-- **The working tree/review batch contains unrelated review/roadmap edits.**
-  Mitigation: keep retirement edits path-separated; do not modify `.gitignore`
-  in the first implementation pass because its CocoaPods block is inert and the
-  file already has unrelated local changes.
 
 ## 7. Out of scope (follow-ups)
 

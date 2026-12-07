@@ -649,7 +649,7 @@ type; `swift test` green.
       managed type plus `create()` deprecation ships inside the same
       tag); in the same change move every current-version reference from
       0.24 to 0.25: the `.package` examples in README and `GettingStarted`
-      (both), `GettingStarted`'s Podfile pin, `MigratingToP256K`'s
+      (both), `MigratingToP256K`'s
       current-release prose and `exact:` examples (the `exact:` spelling
       stays — only the version moves), and `SECURITY.md`'s
       supported-versions rows (`0.25.x` supported, `< 0.25` not); drop the

@@ -185,9 +185,9 @@ The C calls seen most often in Swift code map to P256K as follows:
 
 Repoint your dependency at `21-DOT-DEV/swift-secp256k1` first (Step 1), then rebuild each call site. For the operations past the basics — key formats, tweaks, and BIP-341 Taproot output keys (<doc:WorkingWithKeys>), public-key recovery (<doc:RecoveringPublicKeys>), ECDH (<doc:EllipticCurveDiffieHellman>), and BIP-327 MuSig2 (<doc:MuSig2MultiSignatures>) — follow the cross-links from <doc:GettingStarted>.
 
-#### Staying on CocoaPods
+#### If you currently use CocoaPods
 
-Boilertalk and status-im also ship via CocoaPods, so if that's how you consume them today, you can stay there: `21-DOT-DEV/swift-secp256k1` publishes a pre-built XCFramework to the CocoaPods Trunk (`pod 'swift-secp256k1'`). Swift Package Manager is the primary path and gets features first, and CocoaPods support may be deprecated in a future release — so SPM is the better target for a long-lived migration.
+Boilertalk's `secp256k1.swift` was published through CocoaPods historically; regardless of whether you use that pod or another raw-C fork, CocoaPods is not a way to follow the maintained `21-DOT-DEV/swift-secp256k1` line anymore: `0.25.1` is its final CocoaPods version, and no later fixes will be published there. Move the dependency to Swift Package Manager — or, only when Swift Package Manager cannot be used, the verified manual XCFramework — with <doc:MigratingFromCocoaPods>.
 
 ### Troubleshooting
 
@@ -210,6 +210,7 @@ Boilertalk and status-im also ship via CocoaPods, so if that's how you consume t
 ## See Also
 
 - <doc:GettingStarted>
+- <doc:MigratingFromCocoaPods>
 - <doc:WorkingWithKeys>
 - <doc:ECDSASigningAndBitcoinTransactions>
 - <doc:CryptoKitP256AndSecp256k1>
