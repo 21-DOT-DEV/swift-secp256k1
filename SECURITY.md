@@ -27,6 +27,8 @@ This package is pre-1.0 ([SemVer major version zero](https://semver.org/#spec-it
 
 `0.23.x` — including `0.23.2`, the last release with the zkp modules — receives no security fixes; pin it only until a dedicated zkp package ships.
 
+Security fixes are published as new Swift Package Manager releases and corresponding manual `P256K.xcframework.zip` release assets. CocoaPods receives no new versions or security fixes: `0.25.1` was the final CocoaPods-published version, and earlier CocoaPods versions remain frozen legacy artifacts rather than a supported fix channel.
+
 ## Upstream Dependencies
 
 This package wraps [libsecp256k1](https://github.com/bitcoin-core/secp256k1) via Swift's C interoperability.

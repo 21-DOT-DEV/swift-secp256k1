@@ -1,7 +1,7 @@
 # swift-secp256k1 Product Roadmap
 
-**Version**: v2.2.0  
-**Last Updated**: 2026-10-18  
+**Version**: v2.3.0  
+**Last Updated**: 2026-12-05  
 **Constitution**: [constitution.md](../constitution.md)
 
 ---
@@ -98,7 +98,7 @@ _ZKP-tier residency (2026-10-18):_ the `ZKP`/`libsecp256k1_zkp` products and the
 - **Phase 9.5 — Command-Line Tool** — key generation, signing, verification, and address/npub encoding in the terminal; Homebrew distribution. Promoted from the backlog for the 2026 funding window.
 - **Phase 10 — secp256k1-Native Protocols** — Silent Payments (BIP-352; upstream shipped a `silentpayments` module in libsecp256k1 v0.8.0 — this package's pin is v0.7.1), ellswift / BIP-324 v2 transport (vendored via the `ellswift` trait, unwrapped in Swift).
 - **Phase 11 — Forward-looking Signatures** — Schnorr half-aggregation needs the zkp fork's `schnorrsig_halfagg` module and re-homes to the future package; FROST threshold signing (draft BIP) stays tracked here with its C home undecided.
-- **Backlog** — Data structures (Bloom/Golomb/Merkle), niche primitives, Windows support.
+- **Backlog** — Data structures (Bloom/Golomb/Merkle), niche primitives, Windows support, benchmark regression-gate methodology, and deferred UInt256 timing-hardening/secret-boundary work.
 
 ---
 
@@ -178,3 +178,4 @@ Priorities are informed by how downstream apps and libraries actually use the pa
 | **v2.1.0** | **2026-08-01** | **MINOR** | 2026 funding-round alignment (shared 2026 outreach roadmap): promoted the CLI from backlog to **Phase 9.5** (scheduled Q5); added the **vendir migration** high-priority item (Q1); funding-window annotations — Phases 3/8/9 outside, Phase 10 Silent Payments pulled in (Q1) |
 | v2.1.1 | 2026-10-04 | PATCH | Corrected the stale "swift-crypto 4.2.0 Update" status (the work shipped; the vendored tag is now 4.5.0). Relocated the roadmap fileset to `Development/Roadmap/` as part of the planning-artifacts consolidation; no content changes beyond the status fix. |
 | **v2.2.0** | **2026-10-18** | **MINOR** | ZKP-product removal sweep (spec 003 / ADR 0008): re-homed the zkp-C-dependent features — Phase 6 adaptor signatures, Phase 11 Schnorr half-aggregation, and the s2c/rangeproof backlog modules — to a future dedicated `swift-secp256k1-zkp` package (canonical sketch in `backlog.md`); confirmed Phases 8/10 need only the vanilla C library and stay (noted upstream's new v0.8.0 `silentpayments` module); corrected the stale Phase-0 plugin, `Placeholder.swift`, and `Sources/Shared/` claims |
+| **v2.3.0** | **2026-12-05** | **MINOR** | Added deferred benchmark-infrastructure and UInt256 hardening work identified by the `DIVIDE-BY-INT256` review: benchmark regression-gate enforcement and same-runner methodology, Swift 6.4 benchmark trait/linker investigation, branchless long-division prototyping, timing-leak surface inventory, secret-scalar API-boundary documentation, and a possible future secret-safe fixed-width modular-arithmetic API; expanded the Phase 3 UInt256 audit scope to consume those dispositions without changing the type's explicit variable-time contract |

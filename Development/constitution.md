@@ -206,7 +206,6 @@ This constitution governs the **swift-secp256k1** package, a Swift wrapper aroun
 - Running test vector targets
 - Fuzzing infrastructure
 - XCFramework distribution builds
-- CocoaPods support and validation
 
 **Workflow**:
 - New APIs may be prototyped and tested in `Projects/` before integration

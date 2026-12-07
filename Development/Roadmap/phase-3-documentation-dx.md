@@ -4,7 +4,7 @@
 **Horizon**: 🔵 Now (continuous enabler)  
 **Status**: 🚧 In Progress  
 **Funding**: Outside the 2026 funding window (ongoing, unfunded)  
-**Last Updated**: 2026-10-18  
+**Last Updated**: 2026-12-05  
 **Depends On**: Phase 2 (CI & Quality Gates) — can partially overlap  
 **Blocks**: Phase 9 (apps need documented APIs)
 
@@ -183,15 +183,19 @@ Audit the UInt256 implementation in `Sources/P256K/UInt256/` for correctness, AP
 - API ergonomics improved where needed
 - Home confirmed as `P256K` (the review's original "promote to P256K" question is already answered)
 - Documentation added for public API
+- Explicit variable-time/secret-scalar boundary reviewed, including the `UInt256` private-key import path
+- Selective timing-hardening disposition recorded: prototype, reject, or defer each candidate rather than implying partial constant-time safety
 - Test coverage meets Phase 2 thresholds
 
 **Dependencies**:
 - Phase 2 coverage infrastructure (to measure current state)
+- Benchmark regression-gate repair when performance evidence is needed for a hardening cost decision
 
 **Notes**:
 - **Updated 2026-10-18**: `UInt256` was promoted from ZKP to `Sources/Shared/UInt256/` (2026-06-05), then folded into `Sources/P256K/UInt256/` when the `ZKP` product was removed (spec 003 / ADR 0008). Cross-reference `Sources/P256K/UInt256/UInt256.swift` (+ `UInt256+Arithmetic/+FixedWidthInteger/+Modular/+Representation`); neither earlier path resolves.
+- **Updated 2026-12-05**: the `DIVIDE-BY-INT256` review produced detailed deferred work in [backlog.md](backlog.md): a branchless long-division prototype, a timing-leak surface inventory, secret-scalar API-boundary documentation, a possible future secret-safe fixed-width modular-arithmetic API, benchmark regression-gate repair, and Swift 6.4 benchmark trait/linker investigation. Those entries are the canonical detail; this audit should consume their dispositions rather than duplicating them.
 - Pairs with the **UInt256 SecurityTests** high-priority item (security vectors not yet in `Projects/Sources/SecurityTests/`).
-- Consider: overflow behavior, constant-time properties, Swift Numerics alignment
+- Consider: overflow behavior, constant-time properties, Swift Numerics alignment. The boundary is explicit: `UInt256` remains variable-time and unsuitable for secret scalar arithmetic; selective hardening may be evaluated as leakage reduction under the backlog's hybrid validation approach only, never as a constant-time claim.
 
 ---
 

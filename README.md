@@ -50,7 +50,7 @@ Then include `P256K` as a target dependency:
 ]),
 ```
 
-Using CocoaPods or evaluating in a playground first? See [Getting Started](https://docs.21.dev/documentation/p256k/gettingstarted#Alternative-installation-methods).
+CocoaPods user? CocoaPods distribution ended at `0.25.1`; follow [Migrating from CocoaPods](https://github.com/21-DOT-DEV/swift-secp256k1/blob/main/Sources/P256K/P256K.docc/MigratingFromCocoaPods.md). Evaluating in a playground first? See [Getting Started](https://docs.21.dev/documentation/p256k/gettingstarted#Alternative-installation-methods).
 
 ## Package Traits
 
@@ -85,7 +85,7 @@ Two rules:
 - **Profiles are application-level decisions.** Intermediate libraries should depend plainly and never name a table profile — traits merge across the dependency graph, so a library's choice would be forced onto every application downstream.
 - **When both profiles are enabled, `liteTables` wins** — documented precedence, not an error. Size is the harder constraint of the pair: an oversized binary can make a product undeployable, where slower verification is only degradation. Tooling that enables every trait at once (documentation symbol-graph extraction does exactly this) keeps working. Opting into either profile redefines the table macros after the built-in defaults — last-one-wins, so compilers may emit macro-redefinition warnings; they are expected and harmless for ordinary builds — but consumers who build with warnings-as-errors cannot opt into a profile, a documented limitation of the last-one-wins override mechanism.
 
-Consumers of the prebuilt `P256K.xcframework` (CocoaPods or manual download) receive the small profile; the tables are fixed inside the binary and cannot be changed with traits. Details: [ADR 0009](Development/ADRs/0009-libsecp256k1-table-profiles-small-default-with-trait-opt-ins.md).
+Consumers of the manually downloaded prebuilt `P256K.xcframework` receive the small profile; the tables are fixed inside the binary and cannot be changed with traits. Details: [ADR 0009](Development/ADRs/0009-libsecp256k1-table-profiles-small-default-with-trait-opt-ins.md).
 
 ## Swift Versions
 
@@ -99,7 +99,7 @@ Consumers of the prebuilt `P256K.xcframework` (CocoaPods or manual download) rec
 | `0.18.0 ..< 0.22.0`   | 6.0                   | 16.0                  |
 | `0.22.0 ...`          | 6.1                   | 16.3                  |
 
-Prebuilt XCFramework releases (CocoaPods and manual downloads) built on Xcode 27+
+Prebuilt manual XCFramework releases built on Xcode 27+
 require Swift 6.3 / Xcode 26.4+ to consume: the emitted `.swiftinterface` files use
 `Module::Type` selectors that older compilers can't parse. Source (SwiftPM) builds
 are unaffected.

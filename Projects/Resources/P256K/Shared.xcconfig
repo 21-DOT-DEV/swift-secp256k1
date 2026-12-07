@@ -127,8 +127,8 @@ LD_NO_PIE = NO
 // packageProductDependencies entry (tuist/tuist#11967 made package products
 // build-only for static targets; earlier Tuist folded them in), so
 // libsecp256k1's objects no longer reach this static framework's archive and
-// the vendored artifact loses every C symbol (the podspec ships only
-// P256K.xcframework). The package product still builds a relinkable object at
+// the distributed P256K.xcframework would lose every C symbol its consumers
+// link against. The package product still builds a relinkable object at
 // BUILT_PRODUCTS_DIR; prelinking folds it back in inside Xcode's own link
 // pipeline.
 

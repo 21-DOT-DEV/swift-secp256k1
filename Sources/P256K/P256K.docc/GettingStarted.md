@@ -10,7 +10,7 @@ Install P256K via Swift Package Manager and produce your first verified secp256k
 
 P256K wraps [Bitcoin Core's `libsecp256k1`][libsecp256k1] — the production secp256k1 implementation used by every full Bitcoin node — behind a type-safe Swift API styled after [`swift-crypto`][swift-crypto]. This article walks from an empty Swift project to a verified ECDSA signature against the package's defaults.
 
-The supported toolchain since version 0.22.0 is **Swift 6.1 / Xcode 16.3** or newer. Swift Package Manager is the primary installation path; CocoaPods is supported but may be deprecated in a future release, and [Arena][arena] lets you evaluate the package in a throwaway playground without adding it to a project.
+The supported toolchain since version 0.22.0 is **Swift 6.1 / Xcode 16.3** or newer. Swift Package Manager is the primary installation path; CocoaPods distribution ended at `0.25.1` (see <doc:MigratingFromCocoaPods>), and [Arena][arena] lets you evaluate the package in a throwaway playground without adding it to a project.
 
 ### Add P256K with Swift Package Manager
 
@@ -102,15 +102,9 @@ The underlying C library precomputes read-only multiplication tables that trade 
 
 ### Alternative installation methods
 
-#### CocoaPods
+#### Manual XCFramework
 
-Add the following to your `Podfile`:
-
-```ruby
-pod 'swift-secp256k1', '0.25.1'
-```
-
-CocoaPods consumes a pre-built `P256K.xcframework` produced by the release pipeline rather than building from source. Swift Package Manager remains the recommended path and receives feature parity first; CocoaPods support may be deprecated in a future release.
+Xcode projects that cannot use Swift Package Manager can consume the manually downloadable `P256K.xcframework.zip` release asset. The archive is a verified static-framework binary: link it but do not embed it, and note that it has no visionOS or Mac Catalyst slice. CocoaPods distribution ended at `0.25.1`; installation and removal details live in <doc:MigratingFromCocoaPods>.
 
 #### Try P256K without installing
 
@@ -125,6 +119,7 @@ The generated playground includes a starter import; the ECDSA snippet shown abov
 ## See Also
 
 - <doc:CryptoKitP256AndSecp256k1>
+- <doc:MigratingFromCocoaPods>
 - <doc:SigningFixedSizeMessages>
 - <doc:EllipticCurveDiffieHellman>
 - <doc:DerivingKeysFromSharedSecrets>
