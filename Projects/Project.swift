@@ -8,6 +8,16 @@ let deploymentTargets = ProjectDescription.DeploymentTargets.multiplatform(
     visionOS: "2.0"
 )
 
+let frameworkModuleConditions = [
+    "$(inherited)",
+    "Xcode",
+    "ENABLE_MODULE_ECDH",
+    "ENABLE_MODULE_MUSIG",
+    "ENABLE_MODULE_RECOVERY",
+    "ENABLE_MODULE_SCHNORRSIG",
+    "ENABLE_UINT256"
+].joined(separator: " ")
+
 let project = Project(
     name: "XCFramework",
     packages: [
@@ -33,7 +43,7 @@ let project = Project(
             ],
             settings: .settings(
                 base: [
-                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) Xcode",
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string(frameworkModuleConditions),
                     "BUILD_LIBRARY_FOR_DISTRIBUTION": "YES",
                     "MACOSX_DEPLOYMENT_TARGET": "13.0"
                 ],

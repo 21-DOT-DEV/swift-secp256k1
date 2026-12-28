@@ -51,4 +51,5 @@ disagree. Do not hand-edit it.
 | 006 | Non-throwing signing and key generation, plus a fail-closed one-shot verifier | — | Planned | [plan.md](006-nonthrowing-overloads/plan.md) |
 | 008 | Consumer-selectable libsecp256k1 table profiles via package traits | — | In Progress | [plan.md](008-table-profiles/plan.md) |
 | 009 | Retire CocoaPods distribution while preserving manual XCFramework releases | — | Implemented | [plan.md](009-cocoapods-retirement/plan.md) |
+| 010 | One ENABLE_* module contract across package traits and Xcode builds | — | In Progress | [plan.md](010-trait-module-contract/plan.md) |
 <!-- END GENERATED INDEX -->
