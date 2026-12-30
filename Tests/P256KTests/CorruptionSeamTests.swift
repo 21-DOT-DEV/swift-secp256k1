@@ -46,20 +46,22 @@ private func flipByte(
         /// `invariantFailure`.
         case canned
 
-        /// A real `P256K.Schnorr.PrivateKey.signature(message:)` call under a
-        /// bound corruptor that flips the last byte of the signature's `s`
-        /// half (bytes 32–63). An `s`-half mutation is mathematically
-        /// guaranteed to fail `secp256k1_schnorrsig_verify` — the only curve
-        /// point sharing `R`'s x coordinate is `-R`, which fails BIP-340's
-        /// even-y requirement — so the child can only exit through the
-        /// invariant channel.
-        case schnorr
+        #if ENABLE_MODULE_SCHNORRSIG
+            /// A real `P256K.Schnorr.PrivateKey.signature(message:)` call under a
+            /// bound corruptor that flips the last byte of the signature's `s`
+            /// half (bytes 32–63). An `s`-half mutation is mathematically
+            /// guaranteed to fail `secp256k1_schnorrsig_verify` — the only curve
+            /// point sharing `R`'s x coordinate is `-R`, which fails BIP-340's
+            /// even-y requirement — so the child can only exit through the
+            /// invariant channel.
+            case schnorr
 
-        /// Control arm: a bound corruptor that proves it was consulted —
-        /// it writes a stderr marker — but mutates nothing. The child must
-        /// still sign and exit cleanly: a bound seam can never
-        /// false-positive the self-check.
-        case schnorrInert
+            /// Control arm: a bound corruptor that proves it was consulted —
+            /// it writes a stderr marker — but mutates nothing. The child must
+            /// still sign and exit cleanly: a bound seam can never
+            /// false-positive the self-check.
+            case schnorrInert
+        #endif
 
         /// A real `P256K.Signing.PrivateKey.signature(for:)` call under a
         /// bound corruptor that flips the last byte of the produced
@@ -82,72 +84,76 @@ private func flipByte(
         /// false-positive the self-check.
         case ecdsaInert
 
-        /// A real `P256K.Recovery.PrivateKey.signature(for:)` call under a
-        /// bound corruptor that flips the last byte of the produced
-        /// `secp256k1_ecdsa_recoverable_signature`'s `s` half — the 65-byte
-        /// struct is r ‖ s ‖ recovery ID. For a fixed `r` and recovery ID
-        /// the recovered point is `r⁻¹(s·R − e·G)`, injective in `s`: a
-        /// mutated `s′` either fails `secp256k1_ecdsa_recover` outright or
-        /// recovers a different point that `secp256k1_ec_pubkey_cmp`
-        /// rejects — so the child can only exit through the invariant
-        /// channel. The guarantee assumes no `-DVERIFY` upstream build
-        /// define (none exists in the package today): under one, a
-        /// corrupted `s` ≥ the curve order could abort inside scalar
-        /// `VERIFY` checks instead, with a different stderr message.
-        case recovery
+        #if ENABLE_MODULE_RECOVERY
+            /// A real `P256K.Recovery.PrivateKey.signature(for:)` call under a
+            /// bound corruptor that flips the last byte of the produced
+            /// `secp256k1_ecdsa_recoverable_signature`'s `s` half — the 65-byte
+            /// struct is r ‖ s ‖ recovery ID. For a fixed `r` and recovery ID
+            /// the recovered point is `r⁻¹(s·R − e·G)`, injective in `s`: a
+            /// mutated `s′` either fails `secp256k1_ecdsa_recover` outright or
+            /// recovers a different point that `secp256k1_ec_pubkey_cmp`
+            /// rejects — so the child can only exit through the invariant
+            /// channel. The guarantee assumes no `-DVERIFY` upstream build
+            /// define (none exists in the package today): under one, a
+            /// corrupted `s` ≥ the curve order could abort inside scalar
+            /// `VERIFY` checks instead, with a different stderr message.
+            case recovery
 
-        /// A real `signature(for:)` call under a bound corruptor that flips
-        /// the produced struct's recovery-ID byte (`data[64]`) with mask
-        /// 0x01 — always a different *in-range* ID (0↔1, 2↔3), which selects
-        /// a different nonce point and recovers a different public key, so
-        /// the compare fails and the child exits through the invariant
-        /// channel.
-        case recoveryRecid
+            /// A real `signature(for:)` call under a bound corruptor that flips
+            /// the produced struct's recovery-ID byte (`data[64]`) with mask
+            /// 0x01 — always a different *in-range* ID (0↔1, 2↔3), which selects
+            /// a different nonce point and recovers a different public key, so
+            /// the compare fails and the child exits through the invariant
+            /// channel.
+            case recoveryRecid
 
-        /// A real `signature(for:)` call under a bound corruptor that flips
-        /// the recovery-ID byte (`data[64]`) with mask 0x04 — always out of
-        /// range (a produced 0–3 becomes 4–7). Inside the opaque struct the
-        /// ID is masked `recid & 3` in non-VERIFY builds, so a struct-level
-        /// self-check could alias it to a valid ID and recover the same
-        /// key; the serialized wire form is verified instead, and its
-        /// re-parse runs `parse_compact`'s `ARG_CHECK` — the child dies on
-        /// upstream's argument check, not the compare path.
-        case recoveryRecidOverflow
+            /// A real `signature(for:)` call under a bound corruptor that flips
+            /// the recovery-ID byte (`data[64]`) with mask 0x04 — always out of
+            /// range (a produced 0–3 becomes 4–7). Inside the opaque struct the
+            /// ID is masked `recid & 3` in non-VERIFY builds, so a struct-level
+            /// self-check could alias it to a valid ID and recover the same
+            /// key; the serialized wire form is verified instead, and its
+            /// re-parse runs `parse_compact`'s `ARG_CHECK` — the child dies on
+            /// upstream's argument check, not the compare path.
+            case recoveryRecidOverflow
 
-        /// Control arm: a bound corruptor that proves it was consulted —
-        /// it writes a stderr marker — but mutates nothing. The child must
-        /// still sign and exit cleanly: a bound seam can never
-        /// false-positive the self-check.
-        case recoveryInert
+            /// Control arm: a bound corruptor that proves it was consulted —
+            /// it writes a stderr marker — but mutates nothing. The child must
+            /// still sign and exit cleanly: a bound seam can never
+            /// false-positive the self-check.
+            case recoveryInert
+        #endif
 
-        /// A real `partialSignature(for:pubnonce:secureNonce:publicNonceAggregate:xonlyKeyAggregate:)`
-        /// call under a bound corruptor that flips the last byte of the
-        /// produced 32-byte wire form with mask 0x01 — the `s` scalar's
-        /// final byte, so `s′` stays in range and re-parses but differs
-        /// from `s`, which `secp256k1_musig_partial_sig_verify` cannot
-        /// pass — the child can only exit through the invariant channel.
-        case musigPartial
+        #if ENABLE_MODULE_MUSIG
+            /// A real `partialSignature(for:pubnonce:secureNonce:publicNonceAggregate:xonlyKeyAggregate:)`
+            /// call under a bound corruptor that flips the last byte of the
+            /// produced 32-byte wire form with mask 0x01 — the `s` scalar's
+            /// final byte, so `s′` stays in range and re-parses but differs
+            /// from `s`, which `secp256k1_musig_partial_sig_verify` cannot
+            /// pass — the child can only exit through the invariant channel.
+            case musigPartial
 
-        /// Control arm: a bound corruptor that proves it was consulted —
-        /// it writes a stderr marker — but mutates nothing. The child must
-        /// still sign and exit cleanly: a bound seam can never
-        /// false-positive the self-check.
-        case musigPartialInert
+            /// Control arm: a bound corruptor that proves it was consulted —
+            /// it writes a stderr marker — but mutates nothing. The child must
+            /// still sign and exit cleanly: a bound seam can never
+            /// false-positive the self-check.
+            case musigPartialInert
 
-        /// A real `P256K.MuSig.aggregateSignatures` call under a bound
-        /// corruptor that flips the last byte of the produced 64-byte
-        /// aggregate signature — the `s` half's final byte. An honest
-        /// partial is produced first with the seam unbound so only the
-        /// aggregation path's consult is under test; the mutated aggregate
-        /// cannot pass `secp256k1_schnorrsig_verify` — the child can only
-        /// exit through the invariant channel.
-        case musigAggregate
+            /// A real `P256K.MuSig.aggregateSignatures` call under a bound
+            /// corruptor that flips the last byte of the produced 64-byte
+            /// aggregate signature — the `s` half's final byte. An honest
+            /// partial is produced first with the seam unbound so only the
+            /// aggregation path's consult is under test; the mutated aggregate
+            /// cannot pass `secp256k1_schnorrsig_verify` — the child can only
+            /// exit through the invariant channel.
+            case musigAggregate
 
-        /// Control arm: a bound corruptor that proves it was consulted —
-        /// it writes a stderr marker — but mutates nothing. The child must
-        /// still aggregate and exit cleanly: a bound seam can never
-        /// false-positive the self-check.
-        case musigAggregateInert
+            /// Control arm: a bound corruptor that proves it was consulted —
+            /// it writes a stderr marker — but mutates nothing. The child must
+            /// still aggregate and exit cleanly: a bound seam can never
+            /// false-positive the self-check.
+            case musigAggregateInert
+        #endif
     }
 
     /// Executes one fault-injection scenario inside an exit-test child
@@ -174,22 +180,25 @@ private func flipByte(
             }
             P256K.invariantFailure("corrupted produced signature")
 
-        case .schnorr:
-            let privateKey: P256K.Schnorr.PrivateKey = try P256K.Schnorr.PrivateKey()
-            let message: [UInt8] = .init(repeating: 0xAB, count: 32)
-            try P256K.$signatureCorruptor.withValue(flipByte(at: 63)) {
-                _ = try privateKey.signature(message: message)
-            }
+        #if ENABLE_MODULE_SCHNORRSIG
+            case .schnorr:
+                let privateKey: P256K.Schnorr.PrivateKey = try P256K.Schnorr.PrivateKey()
+                let message: [UInt8] = .init(repeating: 0xAB, count: 32)
+                try P256K.$signatureCorruptor.withValue(flipByte(at: 63)) {
+                    _ = try privateKey.signature(message: message)
+                }
 
-        case .schnorrInert:
-            let privateKey: P256K.Schnorr.PrivateKey = try P256K.Schnorr.PrivateKey()
-            let message: [UInt8] = .init(repeating: 0xAB, count: 32)
-            let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
-                FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
-            }
-            try P256K.$signatureCorruptor.withValue(consulted) {
-                _ = try privateKey.signature(message: message)
-            }
+            case .schnorrInert:
+                let privateKey: P256K.Schnorr.PrivateKey = try P256K.Schnorr.PrivateKey()
+                let message: [UInt8] = .init(repeating: 0xAB, count: 32)
+                let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
+                    FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
+                }
+                try P256K.$signatureCorruptor.withValue(consulted) {
+                    _ = try privateKey.signature(message: message)
+                }
+
+        #endif
 
         case .ecdsa:
             let privateKey = try P256K.Signing.PrivateKey()
@@ -208,39 +217,85 @@ private func flipByte(
                 _ = privateKey.signature(for: digest)
             }
 
-        case .recovery:
-            let privateKey = try P256K.Recovery.PrivateKey()
-            let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
-            P256K.$signatureCorruptor.withValue(flipByte(at: 63)) {
-                _ = privateKey.signature(for: digest)
-            }
+        #if ENABLE_MODULE_RECOVERY
+            case .recovery:
+                let privateKey = try P256K.Recovery.PrivateKey()
+                let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
+                P256K.$signatureCorruptor.withValue(flipByte(at: 63)) {
+                    _ = privateKey.signature(for: digest)
+                }
 
-        case .recoveryRecid:
-            let privateKey = try P256K.Recovery.PrivateKey()
-            let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
-            P256K.$signatureCorruptor.withValue(flipByte(at: 64, mask: 0x01)) {
-                _ = privateKey.signature(for: digest)
-            }
+            case .recoveryRecid:
+                let privateKey = try P256K.Recovery.PrivateKey()
+                let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
+                P256K.$signatureCorruptor.withValue(flipByte(at: 64, mask: 0x01)) {
+                    _ = privateKey.signature(for: digest)
+                }
 
-        case .recoveryRecidOverflow:
-            let privateKey = try P256K.Recovery.PrivateKey()
-            let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
-            P256K.$signatureCorruptor.withValue(flipByte(at: 64, mask: 0x04)) {
-                _ = privateKey.signature(for: digest)
-            }
+            case .recoveryRecidOverflow:
+                let privateKey = try P256K.Recovery.PrivateKey()
+                let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
+                P256K.$signatureCorruptor.withValue(flipByte(at: 64, mask: 0x04)) {
+                    _ = privateKey.signature(for: digest)
+                }
 
-        case .recoveryInert:
-            let privateKey = try P256K.Recovery.PrivateKey()
-            let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
-            let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
-                FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
-            }
-            P256K.$signatureCorruptor.withValue(consulted) {
-                _ = privateKey.signature(for: digest)
-            }
+            case .recoveryInert:
+                let privateKey = try P256K.Recovery.PrivateKey()
+                let digest = SHA256.hash(data: [UInt8](repeating: 0xAB, count: 32))
+                let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
+                    FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
+                }
+                P256K.$signatureCorruptor.withValue(consulted) {
+                    _ = privateKey.signature(for: digest)
+                }
 
-        case .musigPartial:
-            try P256K.$signatureCorruptor.withValue(flipByte(at: 31, mask: 0x01)) {
+        #endif
+
+        #if ENABLE_MODULE_MUSIG
+            case .musigPartial:
+                try P256K.$signatureCorruptor.withValue(flipByte(at: 31, mask: 0x01)) {
+                    let privateKey = try P256K.Schnorr.PrivateKey()
+                    let message: [UInt8] = .init(repeating: 0xAB, count: 32)
+                    let aggregate = try P256K.MuSig.aggregate([privateKey.publicKey])
+                    let nonce = try P256K.MuSig.Nonce.generate(
+                        secretKey: privateKey,
+                        publicKey: privateKey.publicKey,
+                        msg32: message
+                    )
+                    let aggregateNonce = try P256K.MuSig.Nonce(aggregating: [nonce.pubnonce])
+                    _ = try privateKey.partialSignature(
+                        for: message,
+                        pubnonce: nonce.pubnonce,
+                        secureNonce: nonce.secnonce,
+                        publicNonceAggregate: aggregateNonce,
+                        xonlyKeyAggregate: aggregate.xonly
+                    )
+                }
+
+            case .musigPartialInert:
+                let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
+                    FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
+                }
+                try P256K.$signatureCorruptor.withValue(consulted) {
+                    let privateKey = try P256K.Schnorr.PrivateKey()
+                    let message: [UInt8] = .init(repeating: 0xAB, count: 32)
+                    let aggregate = try P256K.MuSig.aggregate([privateKey.publicKey])
+                    let nonce = try P256K.MuSig.Nonce.generate(
+                        secretKey: privateKey,
+                        publicKey: privateKey.publicKey,
+                        msg32: message
+                    )
+                    let aggregateNonce = try P256K.MuSig.Nonce(aggregating: [nonce.pubnonce])
+                    _ = try privateKey.partialSignature(
+                        for: message,
+                        pubnonce: nonce.pubnonce,
+                        secureNonce: nonce.secnonce,
+                        publicNonceAggregate: aggregateNonce,
+                        xonlyKeyAggregate: aggregate.xonly
+                    )
+                }
+
+            case .musigAggregate:
                 let privateKey = try P256K.Schnorr.PrivateKey()
                 let message: [UInt8] = .init(repeating: 0xAB, count: 32)
                 let aggregate = try P256K.MuSig.aggregate([privateKey.publicKey])
@@ -250,20 +305,23 @@ private func flipByte(
                     msg32: message
                 )
                 let aggregateNonce = try P256K.MuSig.Nonce(aggregating: [nonce.pubnonce])
-                _ = try privateKey.partialSignature(
+                let partial = try privateKey.partialSignature(
                     for: message,
                     pubnonce: nonce.pubnonce,
                     secureNonce: nonce.secnonce,
                     publicNonceAggregate: aggregateNonce,
                     xonlyKeyAggregate: aggregate.xonly
                 )
-            }
+                try P256K.$signatureCorruptor.withValue(flipByte(at: 63)) {
+                    _ = try P256K.MuSig.aggregateSignatures(
+                        [partial],
+                        for: message,
+                        publicNonceAggregate: aggregateNonce,
+                        xonlyKeyAggregate: aggregate.xonly
+                    )
+                }
 
-        case .musigPartialInert:
-            let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
-                FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
-            }
-            try P256K.$signatureCorruptor.withValue(consulted) {
+            case .musigAggregateInert:
                 let privateKey = try P256K.Schnorr.PrivateKey()
                 let message: [UInt8] = .init(repeating: 0xAB, count: 32)
                 let aggregate = try P256K.MuSig.aggregate([privateKey.publicKey])
@@ -273,69 +331,25 @@ private func flipByte(
                     msg32: message
                 )
                 let aggregateNonce = try P256K.MuSig.Nonce(aggregating: [nonce.pubnonce])
-                _ = try privateKey.partialSignature(
+                let partial = try privateKey.partialSignature(
                     for: message,
                     pubnonce: nonce.pubnonce,
                     secureNonce: nonce.secnonce,
                     publicNonceAggregate: aggregateNonce,
                     xonlyKeyAggregate: aggregate.xonly
                 )
-            }
-
-        case .musigAggregate:
-            let privateKey = try P256K.Schnorr.PrivateKey()
-            let message: [UInt8] = .init(repeating: 0xAB, count: 32)
-            let aggregate = try P256K.MuSig.aggregate([privateKey.publicKey])
-            let nonce = try P256K.MuSig.Nonce.generate(
-                secretKey: privateKey,
-                publicKey: privateKey.publicKey,
-                msg32: message
-            )
-            let aggregateNonce = try P256K.MuSig.Nonce(aggregating: [nonce.pubnonce])
-            let partial = try privateKey.partialSignature(
-                for: message,
-                pubnonce: nonce.pubnonce,
-                secureNonce: nonce.secnonce,
-                publicNonceAggregate: aggregateNonce,
-                xonlyKeyAggregate: aggregate.xonly
-            )
-            try P256K.$signatureCorruptor.withValue(flipByte(at: 63)) {
-                _ = try P256K.MuSig.aggregateSignatures(
-                    [partial],
-                    for: message,
-                    publicNonceAggregate: aggregateNonce,
-                    xonlyKeyAggregate: aggregate.xonly
-                )
-            }
-
-        case .musigAggregateInert:
-            let privateKey = try P256K.Schnorr.PrivateKey()
-            let message: [UInt8] = .init(repeating: 0xAB, count: 32)
-            let aggregate = try P256K.MuSig.aggregate([privateKey.publicKey])
-            let nonce = try P256K.MuSig.Nonce.generate(
-                secretKey: privateKey,
-                publicKey: privateKey.publicKey,
-                msg32: message
-            )
-            let aggregateNonce = try P256K.MuSig.Nonce(aggregating: [nonce.pubnonce])
-            let partial = try privateKey.partialSignature(
-                for: message,
-                pubnonce: nonce.pubnonce,
-                secureNonce: nonce.secnonce,
-                publicNonceAggregate: aggregateNonce,
-                xonlyKeyAggregate: aggregate.xonly
-            )
-            let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
-                FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
-            }
-            try P256K.$signatureCorruptor.withValue(consulted) {
-                _ = try P256K.MuSig.aggregateSignatures(
-                    [partial],
-                    for: message,
-                    publicNonceAggregate: aggregateNonce,
-                    xonlyKeyAggregate: aggregate.xonly
-                )
-            }
+                let consulted: @Sendable (UnsafeMutableRawBufferPointer) -> Void = { _ in
+                    FileHandle.standardError.write(Data("\(kSeamConsultedMarker)".utf8))
+                }
+                try P256K.$signatureCorruptor.withValue(consulted) {
+                    _ = try P256K.MuSig.aggregateSignatures(
+                        [partial],
+                        for: message,
+                        publicNonceAggregate: aggregateNonce,
+                        xonlyKeyAggregate: aggregate.xonly
+                    )
+                }
+        #endif
         }
     }
 
@@ -404,7 +418,8 @@ struct CorruptionSeamTestSuite {
 
     // Exit tests require Swift 6.2 (`#expect(processExitsWith:)` — ST-0008)
     // and are unavailable on iOS/tvOS/watchOS/visionOS; the in-process seam
-    // tests above stay unguarded so those platforms still exercise the seam.
+    // tests above stay outside this compiler/OS guard so those platforms still
+    // exercise the seam.
     #if compiler(>=6.2) && (os(macOS) || os(Linux) || os(Windows) || os(FreeBSD) || os(OpenBSD))
         /// Proves the whole pipeline in one child process before any signing
         /// path consults the seam: bind → consult → mutation observed →
@@ -421,39 +436,41 @@ struct CorruptionSeamTestSuite {
             expectCrashReport(result, contains: "corrupted produced signature")
         }
 
-        /// The real pipeline on the Schnorr signing path (T009): the bound
-        /// corruptor mutates the produced signature between `sign_custom`
-        /// and the self-check, the mutation is guaranteed-invalid, and the
-        /// only remaining exit is `invariantFailure`. If the consult never
-        /// reached the signing path, the child would sign cleanly and
-        /// `.failure` would go unobserved.
-        @Test("Corrupted Schnorr signature terminates via the invariant channel")
-        func schnorrCorruptionTerminates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .failure,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.schnorr)
+        #if ENABLE_MODULE_SCHNORRSIG
+            /// The real pipeline on the Schnorr signing path (T009): the bound
+            /// corruptor mutates the produced signature between `sign_custom`
+            /// and the self-check, the mutation is guaranteed-invalid, and the
+            /// only remaining exit is `invariantFailure`. If the consult never
+            /// reached the signing path, the child would sign cleanly and
+            /// `.failure` would go unobserved.
+            @Test("Corrupted Schnorr signature terminates via the invariant channel")
+            func schnorrCorruptionTerminates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .failure,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.schnorr)
+                }
+                expectCrashReport(result, contains: "produced Schnorr signature failed verification against xonly")
             }
-            expectCrashReport(result, contains: "produced Schnorr signature failed verification against xonly")
-        }
 
-        /// Control arm: a bound corruptor that mutates nothing must not
-        /// false-positive the self-check — the child signs successfully and
-        /// exits cleanly — and the stderr marker proves the signing path
-        /// actually consulted the seam (a deleted consult fails this arm
-        /// outright rather than passing vacuously).
-        @Test("Bound-but-inert corruptor lets Schnorr signing complete")
-        func schnorrInertCorruptorSigns() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .success,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.schnorrInert)
+            /// Control arm: a bound corruptor that mutates nothing must not
+            /// false-positive the self-check — the child signs successfully and
+            /// exits cleanly — and the stderr marker proves the signing path
+            /// actually consulted the seam (a deleted consult fails this arm
+            /// outright rather than passing vacuously).
+            @Test("Bound-but-inert corruptor lets Schnorr signing complete")
+            func schnorrInertCorruptorSigns() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .success,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.schnorrInert)
+                }
+                let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
+                #expect(stderr.contains(kSeamConsultedMarker))
             }
-            let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
-            #expect(stderr.contains(kSeamConsultedMarker))
-        }
+        #endif
 
         /// The real pipeline on the ECDSA signing path (T010): the bound
         /// corruptor mutates the produced `secp256k1_ecdsa_signature`
@@ -491,147 +508,151 @@ struct CorruptionSeamTestSuite {
             #expect(stderr.contains(kSeamConsultedMarker))
         }
 
-        /// The real pipeline on the recoverable-ECDSA signing path (T011):
-        /// the bound corruptor mutates the `s` half of the produced
-        /// `secp256k1_ecdsa_recoverable_signature` between
-        /// `secp256k1_ecdsa_sign_recoverable` and the self-check — for a
-        /// fixed `r` and recovery ID the recovered point is injective in
-        /// `s`, so the wire-form re-parse + recover + `ec_pubkey_cmp`
-        /// self-check cannot pass — and the only remaining exit is
-        /// `invariantFailure`. If the consult never reached the signing
-        /// path, the child would sign cleanly and `.failure` would go
-        /// unobserved.
-        @Test("Corrupted recoverable signature terminates via the invariant channel")
-        func recoveryCorruptionTerminates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .failure,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.recovery)
+        #if ENABLE_MODULE_RECOVERY
+            /// The real pipeline on the recoverable-ECDSA signing path (T011):
+            /// the bound corruptor mutates the `s` half of the produced
+            /// `secp256k1_ecdsa_recoverable_signature` between
+            /// `secp256k1_ecdsa_sign_recoverable` and the self-check — for a
+            /// fixed `r` and recovery ID the recovered point is injective in
+            /// `s`, so the wire-form re-parse + recover + `ec_pubkey_cmp`
+            /// self-check cannot pass — and the only remaining exit is
+            /// `invariantFailure`. If the consult never reached the signing
+            /// path, the child would sign cleanly and `.failure` would go
+            /// unobserved.
+            @Test("Corrupted recoverable signature terminates via the invariant channel")
+            func recoveryCorruptionTerminates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .failure,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.recovery)
+                }
+                expectCrashReport(result, contains: "produced recoverable signature failed key recovery")
             }
-            expectCrashReport(result, contains: "produced recoverable signature failed key recovery")
-        }
 
-        /// A different *in-range* recovery ID selects a different nonce
-        /// point, so `secp256k1_ecdsa_recover` still succeeds but recovers
-        /// the wrong public key — the compare is what catches it.
-        @Test("Corrupted recovery ID terminates via the invariant channel")
-        func recoveryRecidCorruptionTerminates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .failure,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.recoveryRecid)
+            /// A different *in-range* recovery ID selects a different nonce
+            /// point, so `secp256k1_ecdsa_recover` still succeeds but recovers
+            /// the wrong public key — the compare is what catches it.
+            @Test("Corrupted recovery ID terminates via the invariant channel")
+            func recoveryRecidCorruptionTerminates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .failure,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.recoveryRecid)
+                }
+                expectCrashReport(result, contains: "produced recoverable signature failed key recovery")
             }
-            expectCrashReport(result, contains: "produced recoverable signature failed key recovery")
-        }
 
-        /// The discriminating arm for the wire-form self-check: an
-        /// out-of-range recovery ID (≥4) would alias a valid ID inside the
-        /// opaque struct — `ecdsa_recover` masks `recid & 3` in non-VERIFY
-        /// builds — so a struct-level check could pass the corrupted byte.
-        /// Verifying the serialized form instead makes the re-parse hit
-        /// `parse_compact`'s `ARG_CHECK`, and the child dies on upstream's
-        /// argument check routed through the same invariant channel.
-        @Test("Out-of-range recovery ID terminates via the argument check")
-        func recoveryRecidOverflowTerminates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .failure,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.recoveryRecidOverflow)
+            /// The discriminating arm for the wire-form self-check: an
+            /// out-of-range recovery ID (≥4) would alias a valid ID inside the
+            /// opaque struct — `ecdsa_recover` masks `recid & 3` in non-VERIFY
+            /// builds — so a struct-level check could pass the corrupted byte.
+            /// Verifying the serialized form instead makes the re-parse hit
+            /// `parse_compact`'s `ARG_CHECK`, and the child dies on upstream's
+            /// argument check routed through the same invariant channel.
+            @Test("Out-of-range recovery ID terminates via the argument check")
+            func recoveryRecidOverflowTerminates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .failure,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.recoveryRecidOverflow)
+                }
+                expectCrashReport(result, contains: "libsecp256k1 argument check failed")
+                let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
+                #expect(stderr.contains("recid >= 0 && recid <= 3"))
             }
-            expectCrashReport(result, contains: "libsecp256k1 argument check failed")
-            let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
-            #expect(stderr.contains("recid >= 0 && recid <= 3"))
-        }
 
-        /// Control arm: a bound corruptor that mutates nothing must not
-        /// false-positive the self-check — the child signs successfully and
-        /// exits cleanly — and the stderr marker proves the signing path
-        /// actually consulted the seam (a deleted consult fails this arm
-        /// outright rather than passing vacuously).
-        @Test("Bound-but-inert corruptor lets recoverable signing complete")
-        func recoveryInertCorruptorSigns() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .success,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.recoveryInert)
+            /// Control arm: a bound corruptor that mutates nothing must not
+            /// false-positive the self-check — the child signs successfully and
+            /// exits cleanly — and the stderr marker proves the signing path
+            /// actually consulted the seam (a deleted consult fails this arm
+            /// outright rather than passing vacuously).
+            @Test("Bound-but-inert corruptor lets recoverable signing complete")
+            func recoveryInertCorruptorSigns() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .success,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.recoveryInert)
+                }
+                let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
+                #expect(stderr.contains(kSeamConsultedMarker))
             }
-            let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
-            #expect(stderr.contains(kSeamConsultedMarker))
-        }
+        #endif
 
-        /// The real pipeline on the MuSig partial-signing path (T012): the
-        /// bound corruptor mutates the produced 32-byte partial signature
-        /// between `partial_sig_serialize` and the `partial_sig_verify`
-        /// self-check — the mutation is guaranteed-invalid — and the only
-        /// remaining exit is `invariantFailure`. If the consult never
-        /// reached the signing path, the child would sign cleanly and
-        /// `.failure` would go unobserved.
-        @Test("Corrupted MuSig partial signature terminates via the invariant channel")
-        func musigPartialCorruptionTerminates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .failure,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.musigPartial)
+        #if ENABLE_MODULE_MUSIG
+            /// The real pipeline on the MuSig partial-signing path (T012): the
+            /// bound corruptor mutates the produced 32-byte partial signature
+            /// between `partial_sig_serialize` and the `partial_sig_verify`
+            /// self-check — the mutation is guaranteed-invalid — and the only
+            /// remaining exit is `invariantFailure`. If the consult never
+            /// reached the signing path, the child would sign cleanly and
+            /// `.failure` would go unobserved.
+            @Test("Corrupted MuSig partial signature terminates via the invariant channel")
+            func musigPartialCorruptionTerminates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .failure,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.musigPartial)
+                }
+                expectCrashReport(result, contains: "produced MuSig partial signature failed verification")
             }
-            expectCrashReport(result, contains: "produced MuSig partial signature failed verification")
-        }
 
-        /// Control arm: a bound corruptor that mutates nothing must not
-        /// false-positive the self-check — the child signs successfully and
-        /// exits cleanly — and the stderr marker proves the signing path
-        /// actually consulted the seam (a deleted consult fails this arm
-        /// outright rather than passing vacuously).
-        @Test("Bound-but-inert corruptor lets MuSig partial signing complete")
-        func musigPartialInertCorruptorSigns() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .success,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.musigPartialInert)
+            /// Control arm: a bound corruptor that mutates nothing must not
+            /// false-positive the self-check — the child signs successfully and
+            /// exits cleanly — and the stderr marker proves the signing path
+            /// actually consulted the seam (a deleted consult fails this arm
+            /// outright rather than passing vacuously).
+            @Test("Bound-but-inert corruptor lets MuSig partial signing complete")
+            func musigPartialInertCorruptorSigns() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .success,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.musigPartialInert)
+                }
+                let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
+                #expect(stderr.contains(kSeamConsultedMarker))
             }
-            let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
-            #expect(stderr.contains(kSeamConsultedMarker))
-        }
 
-        /// The real pipeline on the MuSig signature-aggregation path (T012):
-        /// the bound corruptor mutates the produced 64-byte aggregate
-        /// signature between `partial_sig_agg` and the `schnorrsig_verify`
-        /// self-check — the mutation is guaranteed-invalid — and the only
-        /// remaining exit is `invariantFailure`. The partial signature is
-        /// produced with the seam unbound, so only the aggregation path's
-        /// consult is under test: if it never ran, the child would
-        /// aggregate cleanly and `.failure` would go unobserved.
-        @Test("Corrupted MuSig aggregate signature terminates via the invariant channel")
-        func musigAggregateCorruptionTerminates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .failure,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.musigAggregate)
+            /// The real pipeline on the MuSig signature-aggregation path (T012):
+            /// the bound corruptor mutates the produced 64-byte aggregate
+            /// signature between `partial_sig_agg` and the `schnorrsig_verify`
+            /// self-check — the mutation is guaranteed-invalid — and the only
+            /// remaining exit is `invariantFailure`. The partial signature is
+            /// produced with the seam unbound, so only the aggregation path's
+            /// consult is under test: if it never ran, the child would
+            /// aggregate cleanly and `.failure` would go unobserved.
+            @Test("Corrupted MuSig aggregate signature terminates via the invariant channel")
+            func musigAggregateCorruptionTerminates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .failure,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.musigAggregate)
+                }
+                expectCrashReport(result, contains: "produced MuSig aggregate signature failed verification")
             }
-            expectCrashReport(result, contains: "produced MuSig aggregate signature failed verification")
-        }
 
-        /// Control arm: a bound corruptor that mutates nothing must not
-        /// false-positive the self-check — the child aggregates
-        /// successfully and exits cleanly — and the stderr marker proves
-        /// the aggregation path actually consulted the seam (a deleted
-        /// consult fails this arm outright rather than passing vacuously).
-        @Test("Bound-but-inert corruptor lets MuSig aggregation complete")
-        func musigAggregateInertCorruptorAggregates() async {
-            let result: ExitTest.Result? = await #expect(
-                processExitsWith: .success,
-                observing: [\.standardErrorContent]
-            ) {
-                try runCorruptionCase(.musigAggregateInert)
+            /// Control arm: a bound corruptor that mutates nothing must not
+            /// false-positive the self-check — the child aggregates
+            /// successfully and exits cleanly — and the stderr marker proves
+            /// the aggregation path actually consulted the seam (a deleted
+            /// consult fails this arm outright rather than passing vacuously).
+            @Test("Bound-but-inert corruptor lets MuSig aggregation complete")
+            func musigAggregateInertCorruptorAggregates() async {
+                let result: ExitTest.Result? = await #expect(
+                    processExitsWith: .success,
+                    observing: [\.standardErrorContent]
+                ) {
+                    try runCorruptionCase(.musigAggregateInert)
+                }
+                let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
+                #expect(stderr.contains(kSeamConsultedMarker))
             }
-            let stderr = String(bytes: result?.standardErrorContent ?? [], encoding: .utf8) ?? ""
-            #expect(stderr.contains(kSeamConsultedMarker))
-        }
+        #endif
     #endif
 }

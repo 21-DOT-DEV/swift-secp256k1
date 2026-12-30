@@ -33,25 +33,27 @@ struct TweakTestSuite {
         #expect(privateKey.dataRepresentation == Data(privateKeyBytes))
     }
 
-    @Test("Verify private key tweak addition produces expected result")
-    func schnorrPrivateKeyTweakAdd() throws {
-        let expectedPrivateKey = "7da12cc39bb4189ac72d34fc2225df5cf36aaacdcac7e5a43963299bc8d888ed"
-        let expectedPublicKey = "023521df7b94248ffdf0d37f738a4792cc3932b6b1b89ef71cddde8251383b26e7"
-        let expectedTweakedPrivateKey = "5f0da318c6e02f653a789950e55756ade9f194e1ec228d7f368de1bd821322b6"
-        let privateKeyBytes = try expectedPrivateKey.bytes
-        let privateKey = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKeyBytes)
-        let tweak = try SHA256.hash(data: #require(expectedPrivateKey.data(using: .utf8)))
+    #if ENABLE_MODULE_SCHNORRSIG
+        @Test("Verify private key tweak addition produces expected result")
+        func schnorrPrivateKeyTweakAdd() throws {
+            let expectedPrivateKey = "7da12cc39bb4189ac72d34fc2225df5cf36aaacdcac7e5a43963299bc8d888ed"
+            let expectedPublicKey = "023521df7b94248ffdf0d37f738a4792cc3932b6b1b89ef71cddde8251383b26e7"
+            let expectedTweakedPrivateKey = "5f0da318c6e02f653a789950e55756ade9f194e1ec228d7f368de1bd821322b6"
+            let privateKeyBytes = try expectedPrivateKey.bytes
+            let privateKey = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKeyBytes)
+            let tweak = try SHA256.hash(data: #require(expectedPrivateKey.data(using: .utf8)))
 
-        // Tweak the private key
-        let tweakedPrivateKey = try privateKey.add(Array(tweak))
+            // Tweak the private key
+            let tweakedPrivateKey = try privateKey.add(Array(tweak))
 
-        // Verify the tweaked private key matches expected value
-        #expect(String(bytes: tweakedPrivateKey.dataRepresentation) == expectedTweakedPrivateKey)
-        // Verify original public key remains correct
-        #expect(expectedPublicKey == String(bytes: privateKey.publicKey.dataRepresentation))
-        // The tweak mutates a copy — the original key's bytes are unchanged
-        #expect(privateKey.dataRepresentation == Data(privateKeyBytes))
-    }
+            // Verify the tweaked private key matches expected value
+            #expect(String(bytes: tweakedPrivateKey.dataRepresentation) == expectedTweakedPrivateKey)
+            // Verify original public key remains correct
+            #expect(expectedPublicKey == String(bytes: privateKey.publicKey.dataRepresentation))
+            // The tweak mutates a copy — the original key's bytes are unchanged
+            #expect(privateKey.dataRepresentation == Data(privateKeyBytes))
+        }
+    #endif
 
     @Test("Verify tweak/negation never mutate the original private key")
     func privateKeyOperationsDoNotMutateOriginal() throws {
@@ -73,9 +75,12 @@ struct TweakTestSuite {
         // an out-of-bounds read, not a validation failure.
         let privateKey = try P256K.Signing.PrivateKey()
         let publicKey = privateKey.publicKey
-        let schnorrPrivateKey = try P256K.Schnorr.PrivateKey()
-        let xonlyKey = schnorrPrivateKey.xonly
         let shortTweak = [UInt8](repeating: 1, count: 16)
+
+        #if ENABLE_MODULE_SCHNORRSIG
+            let schnorrPrivateKey = try P256K.Schnorr.PrivateKey()
+            let xonlyKey = schnorrPrivateKey.xonly
+        #endif
 
         #expect(throws: secp256k1Error.incorrectParameterSize) {
             _ = try privateKey.add(shortTweak)
@@ -89,12 +94,14 @@ struct TweakTestSuite {
         #expect(throws: secp256k1Error.incorrectParameterSize) {
             _ = try publicKey.multiply(shortTweak)
         }
-        #expect(throws: secp256k1Error.incorrectParameterSize) {
-            _ = try schnorrPrivateKey.add(shortTweak)
-        }
-        #expect(throws: secp256k1Error.incorrectParameterSize) {
-            _ = try xonlyKey.add(shortTweak)
-        }
+        #if ENABLE_MODULE_SCHNORRSIG
+            #expect(throws: secp256k1Error.incorrectParameterSize) {
+                _ = try schnorrPrivateKey.add(shortTweak)
+            }
+            #expect(throws: secp256k1Error.incorrectParameterSize) {
+                _ = try xonlyKey.add(shortTweak)
+            }
+        #endif
     }
 
     /// The contract class the MuSig advisory (GHSA-7g3x-fj89-693j) violated

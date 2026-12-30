@@ -159,10 +159,9 @@ extension PackageDescription.SwiftSetting {
     /// Trait-conditional settings for secp256k1 modules.
     ///
     /// These uppercase defines are the same module contract the C target
-    /// receives (ADR 0011). The source-guard migration uses them directly
-    /// rather than the toolchain's `Xcode` condition or a parallel lowercase
-    /// trait name. Until that migration lands, existing guards may still
-    /// carry the compatibility `Xcode` disjunct.
+    /// receives (ADR 0011). They are the sole compilation-condition vocabulary
+    /// for module selection in source and test guards; neither the toolchain's
+    /// `Xcode` condition nor lowercase automatic trait names may select module API.
     static let moduleSettings: [Self] = moduleDefines.map {
         unconditionalModuleTraits.contains($0.trait)
             ? .define($0.define)

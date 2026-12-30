@@ -49,6 +49,16 @@ xcodebuild -workspace Projects/XCFramework.xcworkspace -scheme libsecp256k1Tests
 
 Exit code 0 means the upstream suite passed.
 
+## Benchmarks
+
+`Projects/Package.swift` is the standalone benchmark package; it is never part of a library consumer's graph. Run it from this directory:
+
+```bash
+swift package benchmark
+```
+
+The package depends on the root library with `traits: ["uint256"]` because the benchmark target exercises only the opt-in fixed-width integer arithmetic. That narrow selection is intentional: the uppercase `ENABLE_*` module contract keeps the Swift and C module sets in lockstep (ADR 0011), so on toolchains outside the bounded Swift 6.2 fallback the benchmark does not compile or link unrelated default-module wrappers. Swift 6.3- and 6.4-generation toolchains both build and run it in that configuration.
+
 ## Test Vector Sources
 
 - **BIP-340**: [bitcoin/bips/bip-0340](https://github.com/bitcoin/bips/blob/master/bip-0340/test-vectors.csv)

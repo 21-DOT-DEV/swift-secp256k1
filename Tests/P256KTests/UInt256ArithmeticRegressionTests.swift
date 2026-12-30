@@ -8,7 +8,7 @@
 //  See the accompanying file LICENSE for information
 //
 
-#if Xcode || ENABLE_UINT256
+#if ENABLE_UINT256
 
     import Foundation
     @testable import P256K

@@ -83,7 +83,7 @@ struct AsymmetricTestSuite {
     }
 
     @Test("x-only key rejects malformed coordinates at construction")
-    func xonlyKeyRejectsMalformed() throws {
+    func xonlyKeyRejectsMalformed() {
         // A malformed x-only key must fail at init — `secp256k1_xonly_pubkey_parse`
         // reads a fixed 32 bytes, and an unparseable stored key could otherwise
         // reach `fatalError` in downstream operations like `negation`.
@@ -120,15 +120,19 @@ struct AsymmetricTestSuite {
             let signingFlipped = try P256K.Signing.PublicKey(xonlyKey: P256K.Signing.XonlyKey(dataRepresentation: x, keyParity: !parity))
             #expect(signingFlipped.dataRepresentation != publicKey.dataRepresentation)
 
-            let schnorr = try P256K.Schnorr.PublicKey(xonlyKey: P256K.Schnorr.XonlyKey(dataRepresentation: x, keyParity: parity))
-            #expect(schnorr.dataRepresentation == publicKey.dataRepresentation)
-            let schnorrFlipped = try P256K.Schnorr.PublicKey(xonlyKey: P256K.Schnorr.XonlyKey(dataRepresentation: x, keyParity: !parity))
-            #expect(schnorrFlipped.dataRepresentation != publicKey.dataRepresentation)
+            #if ENABLE_MODULE_SCHNORRSIG
+                let schnorr = try P256K.Schnorr.PublicKey(xonlyKey: P256K.Schnorr.XonlyKey(dataRepresentation: x, keyParity: parity))
+                #expect(schnorr.dataRepresentation == publicKey.dataRepresentation)
+                let schnorrFlipped = try P256K.Schnorr.PublicKey(xonlyKey: P256K.Schnorr.XonlyKey(dataRepresentation: x, keyParity: !parity))
+                #expect(schnorrFlipped.dataRepresentation != publicKey.dataRepresentation)
+            #endif
 
-            let musig = try P256K.MuSig.PublicKey(xonlyKey: P256K.MuSig.XonlyKey(dataRepresentation: x, keyParity: parity))
-            #expect(musig.dataRepresentation == publicKey.dataRepresentation)
-            let musigFlipped = try P256K.MuSig.PublicKey(xonlyKey: P256K.MuSig.XonlyKey(dataRepresentation: x, keyParity: !parity))
-            #expect(musigFlipped.dataRepresentation != publicKey.dataRepresentation)
+            #if ENABLE_MODULE_MUSIG
+                let musig = try P256K.MuSig.PublicKey(xonlyKey: P256K.MuSig.XonlyKey(dataRepresentation: x, keyParity: parity))
+                #expect(musig.dataRepresentation == publicKey.dataRepresentation)
+                let musigFlipped = try P256K.MuSig.PublicKey(xonlyKey: P256K.MuSig.XonlyKey(dataRepresentation: x, keyParity: !parity))
+                #expect(musigFlipped.dataRepresentation != publicKey.dataRepresentation)
+            #endif
         }
     }
 
@@ -145,6 +149,19 @@ struct AsymmetricTestSuite {
         let expectedCombinedKey = try "03d6a3a9d62c7650fcac18f9ee68c7a004ebad71b7581b683062213ad9f37ddb28".bytes
 
         #expect(combinedPublicKey.dataRepresentation.byteArray == expectedCombinedKey, "Combined public key does not match the expected value.")
+    }
+
+    /// Plain point combination with a key's own negation cancels to the point
+    /// at infinity — a reachable `secp256k1_ec_pubkey_combine` failure that must
+    /// throw rather than return a bogus key. (MuSig aggregation can't reach
+    /// this: its per-key coefficients make a cancelling pair require a hash
+    /// relation.)
+    @Test("Public key combination rejects a key plus its negation")
+    func combineRejectsInfinitySum() throws {
+        let publicKey = try P256K.Signing.PrivateKey().publicKey
+        #expect(throws: secp256k1Error.underlyingCryptoError) {
+            _ = try publicKey.combine([publicKey.negation])
+        }
     }
 
     @Test("Uncompressed Public Key Test")
@@ -189,7 +206,7 @@ struct AsymmetricTestSuite {
         #expect(privateKey.publicKey.dataRepresentation == publicKey.dataRepresentation, "Public key PEM data representation does not match the expected value.")
     }
 
-    #if Xcode || ENABLE_UINT256
+    #if ENABLE_UINT256
         @Test("Test UInt256")
         @available(macOS 15.0, iOS 18.0, macCatalyst 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
         func uInt256() throws {

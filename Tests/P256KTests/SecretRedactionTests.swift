@@ -104,7 +104,7 @@ struct SecretRedactionTestSuite {
         assertRedacted(secureBytes, secretBytes: Array(secureBytes))
     }
 
-    #if Xcode || ENABLE_MODULE_ECDH
+    #if ENABLE_MODULE_ECDH
         @Test("KeyAgreement.PrivateKey renderings omit the secret scalar")
         func keyAgreementPrivateKeyRendersRedacted() throws {
             let privateKey = try P256K.KeyAgreement.PrivateKey(dataRepresentation: Self.secretScalar)
@@ -112,7 +112,7 @@ struct SecretRedactionTestSuite {
         }
     #endif
 
-    #if Xcode || ENABLE_MODULE_SCHNORRSIG
+    #if ENABLE_MODULE_SCHNORRSIG
         @Test("Schnorr.PrivateKey renderings omit the secret scalar")
         func schnorrPrivateKeyRendersRedacted() throws {
             let privateKey = try P256K.Schnorr.PrivateKey(dataRepresentation: Self.secretScalar)
@@ -120,7 +120,7 @@ struct SecretRedactionTestSuite {
         }
     #endif
 
-    #if Xcode || ENABLE_MODULE_RECOVERY
+    #if ENABLE_MODULE_RECOVERY
         @Test("Recovery.PrivateKey renderings omit the secret scalar")
         func recoveryPrivateKeyRendersRedacted() throws {
             let privateKey = try P256K.Recovery.PrivateKey(dataRepresentation: Self.secretScalar)

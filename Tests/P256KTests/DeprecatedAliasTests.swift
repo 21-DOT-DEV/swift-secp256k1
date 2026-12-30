@@ -27,7 +27,7 @@ struct DeprecatedAliasTestSuite {
         #expect(xonly.bytes == Array(xonly.dataRepresentation))
     }
 
-    #if Xcode || ENABLE_MODULE_SCHNORRSIG
+    #if ENABLE_MODULE_SCHNORRSIG
         /// `P256K.Schnorr.XonlyKey.bytes` forwards to `dataRepresentation` as `[UInt8]`.
         @available(*, deprecated)
         @Test("Schnorr.XonlyKey.bytes returns dataRepresentation as [UInt8]")
@@ -37,7 +37,7 @@ struct DeprecatedAliasTestSuite {
         }
     #endif
 
-    #if Xcode || ENABLE_MODULE_MUSIG
+    #if ENABLE_MODULE_MUSIG
         /// `P256K.MuSig.XonlyKey.bytes` forwards to `dataRepresentation` as `[UInt8]`.
         @available(*, deprecated)
         @Test("MuSig.XonlyKey.bytes returns dataRepresentation as [UInt8]")
@@ -47,7 +47,7 @@ struct DeprecatedAliasTestSuite {
         }
     #endif
 
-    #if Xcode || ENABLE_MODULE_RECOVERY
+    #if ENABLE_MODULE_RECOVERY
         /// `P256K.Recovery.ECDSASignature.normalize` forwards to `signature` —
         /// the same standard-form signature, never low-S-normalized.
         @available(*, deprecated)

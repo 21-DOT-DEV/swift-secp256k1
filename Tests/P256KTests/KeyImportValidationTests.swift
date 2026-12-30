@@ -99,9 +99,11 @@ struct KeyImportContainerBoundaryTests {
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PublicKey(derRepresentation: publicDER)
         }
-        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
-            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: publicDER)
-        }
+        #if ENABLE_MODULE_ECDH
+            #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: publicDER)
+            }
+        #endif
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PrivateKey(derRepresentation: privateDER)
         }
@@ -122,18 +124,22 @@ struct KeyImportContainerBoundaryTests {
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PublicKey(derRepresentation: evenPublicDER)
         }
-        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
-            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: evenPublicDER)
-        }
+        #if ENABLE_MODULE_ECDH
+            #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: evenPublicDER)
+            }
+        #endif
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PrivateKey(derRepresentation: evenPrivateDER)
         }
         _ = try P256K.Signing.PublicKey(dataRepresentation: rawHybridBytes, format: .uncompressed)
         _ = try P256K.Signing.PublicKey(x963Representation: rawHybridBytes)
         _ = try P256K.Signing.PublicKey(x963Representation: rawEvenHybridBytes)
-        _ = try P256K.KeyAgreement.PublicKey(dataRepresentation: rawHybridBytes, format: .uncompressed)
-        _ = try P256K.KeyAgreement.PublicKey(x963Representation: rawHybridBytes)
-        _ = try P256K.KeyAgreement.PublicKey(x963Representation: rawEvenHybridBytes)
+        #if ENABLE_MODULE_ECDH
+            _ = try P256K.KeyAgreement.PublicKey(dataRepresentation: rawHybridBytes, format: .uncompressed)
+            _ = try P256K.KeyAgreement.PublicKey(x963Representation: rawHybridBytes)
+            _ = try P256K.KeyAgreement.PublicKey(x963Representation: rawEvenHybridBytes)
+        #endif
     }
 
     @Test("Non-minimally encoded SEC1 curve identifiers are rejected")
@@ -178,8 +184,10 @@ struct KeyImportValidationTests {
 
         _ = try P256K.Signing.PublicKey(derRepresentation: compressed)
         _ = try P256K.Signing.PublicKey(derRepresentation: uncompressed)
-        _ = try P256K.KeyAgreement.PublicKey(derRepresentation: compressed)
-        _ = try P256K.KeyAgreement.PublicKey(derRepresentation: uncompressed)
+        #if ENABLE_MODULE_ECDH
+            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: compressed)
+            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: uncompressed)
+        #endif
         _ = try P256K.Signing.PublicKey(
             pemRepresentation: fixturePEM(
                 type: "PUBLIC KEY",
@@ -235,9 +243,11 @@ struct KeyImportValidationTests {
             #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
                 _ = try P256K.Signing.PublicKey(derRepresentation: derBytes)
             }
-            #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
-                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
-            }
+            #if ENABLE_MODULE_ECDH
+                #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+                    _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
+                }
+            #endif
         }
     }
 
@@ -262,9 +272,11 @@ struct KeyImportValidationTests {
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PublicKey(derRepresentation: derBytes)
         }
-        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
-            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
-        }
+        #if ENABLE_MODULE_ECDH
+            #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: derBytes)
+            }
+        #endif
     }
 
     @Test("Missing or non-named PKCS8 outer curve parameters are rejected")
@@ -328,9 +340,12 @@ struct KeyImportValidationTests {
     func ecdhRestrictedAlgorithmPolicy() throws {
         let publicDER: Data = try fixtureData(KeyImportFixture.spkiECDHAlgorithm)
         let privateDER: Data = try fixtureData(KeyImportFixture.pkcs8ECDHAlgorithm)
-        let wrongCurveDER: Data = try fixtureData(KeyImportFixture.spkiECDHP256Parameters)
 
-        _ = try P256K.KeyAgreement.PublicKey(derRepresentation: publicDER)
+        #if ENABLE_MODULE_ECDH
+            let wrongCurveDER: Data = try fixtureData(KeyImportFixture.spkiECDHP256Parameters)
+
+            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: publicDER)
+        #endif
 
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PublicKey(derRepresentation: publicDER)
@@ -338,9 +353,11 @@ struct KeyImportValidationTests {
         #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
             _ = try P256K.Signing.PrivateKey(derRepresentation: privateDER)
         }
-        #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
-            _ = try P256K.KeyAgreement.PublicKey(derRepresentation: wrongCurveDER)
-        }
+        #if ENABLE_MODULE_ECDH
+            #expect(throws: CryptoKitASN1Error.invalidASN1Object) {
+                _ = try P256K.KeyAgreement.PublicKey(derRepresentation: wrongCurveDER)
+            }
+        #endif
     }
 
     @Test("Embedded public keys must match the private scalar")

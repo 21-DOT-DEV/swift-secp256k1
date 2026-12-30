@@ -13,25 +13,27 @@ import Foundation
 import Testing
 
 struct TaprootTestSuite {
-    @Test("Test Taproot Derivation")
-    func taprootDerivation() throws {
-        let privateKeyBytes = try "41F41D69260DF4CF277826A9B65A3717E4EEDDBEEDF637F212CA096576479361".bytes
-        let privateKey = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKeyBytes)
-        let internalKeyBytes = try "cc8a4bc64d897bddc5fbc2f670f7a8ba0b386779106cf1223c6fc5d7cd6fc115".bytes
-        let internalKey = privateKey.xonly
+    #if ENABLE_MODULE_SCHNORRSIG
+        @Test("Test Taproot Derivation")
+        func taprootDerivation() throws {
+            let privateKeyBytes = try "41F41D69260DF4CF277826A9B65A3717E4EEDDBEEDF637F212CA096576479361".bytes
+            let privateKey = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKeyBytes)
+            let internalKeyBytes = try "cc8a4bc64d897bddc5fbc2f670f7a8ba0b386779106cf1223c6fc5d7cd6fc115".bytes
+            let internalKey = privateKey.xonly
 
-        #expect(Array(internalKey.dataRepresentation) == internalKeyBytes, "Internal key bytes should match expected")
+            #expect(Array(internalKey.dataRepresentation) == internalKeyBytes, "Internal key bytes should match expected")
 
-        let tweakHash = try SHA256.taggedHash(
-            tag: #require("TapTweak".data(using: .utf8)),
-            data: internalKey.dataRepresentation
-        )
+            let tweakHash = try SHA256.taggedHash(
+                tag: #require("TapTweak".data(using: .utf8)),
+                data: internalKey.dataRepresentation
+            )
 
-        let outputKeyBytes = try "a60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c".bytes
-        let outputKey = try internalKey.add(tweakHash.byteArray)
+            let outputKeyBytes = try "a60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c".bytes
+            let outputKey = try internalKey.add(tweakHash.byteArray)
 
-        #expect(Array(outputKey.dataRepresentation) == outputKeyBytes, "Output key bytes should match expected")
-    }
+            #expect(Array(outputKey.dataRepresentation) == outputKeyBytes, "Output key bytes should match expected")
+        }
+    #endif
 
     @Test("Test Tapscript execution and hash verification")
     func tapscript() throws {

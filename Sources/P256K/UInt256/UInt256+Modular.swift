@@ -11,7 +11,7 @@
 // Modular arithmetic helpers (`addMod`, `mulMod`) for `UInt256`. See `UInt256` for the
 // timing caveat; these helpers are not constant-time and must not hold secret scalars.
 
-#if Xcode || ENABLE_UINT256
+#if ENABLE_UINT256
 
     // MARK: - Modular arithmetic
 

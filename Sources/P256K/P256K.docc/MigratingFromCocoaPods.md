@@ -20,7 +20,7 @@ In the normal CocoaPods integration the pod's module name was already `P256K`, s
 
 Use **Swift Package Manager** whenever possible. It is the primary distribution path, builds from source, supports Linux and visionOS, receives every security fix, and lets package traits select optional modules and lookup-table profiles.
 
-Use the **manual XCFramework** only when an Xcode project cannot use Swift Package Manager. An XCFramework is an Apple binary package containing platform-specific frameworks. This binary path is secondary: it ships device and simulator slices for iOS, tvOS, and watchOS plus a macOS slice, but not visionOS or Mac Catalyst; it requires Swift 6.3 / Xcode 26.4 or newer to consume; package traits cannot change the already-compiled binary; and its lookup-table profile is fixed to the small profile.
+Use the **manual XCFramework** only when an Xcode project cannot use Swift Package Manager. An XCFramework is an Apple binary package containing platform-specific frameworks. This binary path is secondary: it ships device and simulator slices for iOS, tvOS, and watchOS plus a macOS slice, but not visionOS or Mac Catalyst; it requires Swift 6.3 / Xcode 26.4 or newer to consume; package traits cannot change the already-compiled binary, whose fixed interface intentionally includes ECDH, MuSig, recovery, Schnorr, and `UInt256` but not ElligatorSwift; and its lookup-table profile is fixed to the small profile.
 
 Staying on a frozen CocoaPods version is a temporary compatibility state, not a supported way to receive fixes. If you cannot migrate immediately, pin the exact newest legacy version compatible with your toolchain as a short-lived bridge, then plan the migration.
 

@@ -10,7 +10,6 @@ let deploymentTargets = ProjectDescription.DeploymentTargets.multiplatform(
 
 let frameworkModuleConditions = [
     "$(inherited)",
-    "Xcode",
     "ENABLE_MODULE_ECDH",
     "ENABLE_MODULE_MUSIG",
     "ENABLE_MODULE_RECOVERY",
@@ -65,6 +64,9 @@ let project = Project(
             sources: ["Sources/P256KTests/**"],
             dependencies: [.target(name: "P256K")],
             settings: .settings(
+                base: [
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string(frameworkModuleConditions)
+                ],
                 configurations: [
                     .debug(name: "Debug", xcconfig: "Resources/P256KTests/Debug.xcconfig"),
                     .release(name: "Release", xcconfig: "Resources/P256KTests/Release.xcconfig")
@@ -83,6 +85,9 @@ let project = Project(
                 .package(product: "libsecp256k1")
             ],
             settings: .settings(
+                base: [
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string(frameworkModuleConditions)
+                ],
                 configurations: [
                     .debug(name: "Debug", xcconfig: "Resources/BindingsTests/Debug.xcconfig"),
                     .release(name: "Release", xcconfig: "Resources/BindingsTests/Release.xcconfig")
