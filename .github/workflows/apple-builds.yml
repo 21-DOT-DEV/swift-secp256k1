@@ -67,6 +67,53 @@ jobs:
       - name: Verify compiled table sizes per trait combination
         run: Scripts/verify-table-profiles.sh
 
+  trait-module-contract:
+    name: Trait Module Contract (${{ matrix.name }})
+    runs-on: macos-26
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Swift 6.2.3 fallback
+            developer_dir: /Applications/Xcode_26.2.app/Contents/Developer
+            expected_compiler_mode: affected
+          - name: Swift 6.2.4 boundary
+            developer_dir: /Applications/Xcode_26.3.app/Contents/Developer
+            expected_compiler_mode: unaffected
+    env:
+      DEVELOPER_DIR: ${{ matrix.developer_dir }}
+      EXPECTED_COMPILER_MODE: ${{ matrix.expected_compiler_mode }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify C and Swift module selections agree
+        run: Scripts/verify-trait-module-contract.sh
+
+  consumer-trait-contract:
+    name: Consumer Trait Contract (${{ matrix.name }})
+    runs-on: macos-15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Xcode 16.3
+            developer_dir: /Applications/Xcode_16.3.app/Contents/Developer
+          - name: Xcode 16.4
+            developer_dir: /Applications/Xcode_16.4.app/Contents/Developer
+          - name: Xcode 26.0.1
+            developer_dir: /Applications/Xcode_26.0.1.app/Contents/Developer
+          - name: Xcode 26.3 boundary
+            developer_dir: /Applications/Xcode_26.3.app/Contents/Developer
+    env:
+      DEVELOPER_DIR: ${{ matrix.developer_dir }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify downstream trait consumers
+        run: Scripts/verify-consumer-trait-contract.sh
+
   docc:
     name: DocC Validation
     runs-on: macos-26

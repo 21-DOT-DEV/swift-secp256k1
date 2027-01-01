@@ -8,10 +8,10 @@
 //  See the accompanying file LICENSE for information
 //
 
-public import Foundation
-import libsecp256k1
+#if ENABLE_MODULE_RECOVERY
 
-#if Xcode || ENABLE_MODULE_RECOVERY
+    public import Foundation
+    import libsecp256k1
 
     // MARK: - secp256k1 + Recovery
 

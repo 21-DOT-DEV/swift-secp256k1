@@ -8,10 +8,10 @@
 //  See the accompanying file LICENSE for information
 //
 
-public import Foundation
-import libsecp256k1
+#if ENABLE_MODULE_SCHNORRSIG
 
-#if Xcode || ENABLE_MODULE_SCHNORRSIG
+    public import Foundation
+    import libsecp256k1
 
     // MARK: - Schnorr Signatures
 

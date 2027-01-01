@@ -77,7 +77,7 @@ Most migrations need no package traits — the default set (`ecdh`, `musig`, `re
 
 > Warning: The `ZKP` and `libsecp256k1_zkp` products — and the `zkp` bundle trait that enabled them — were removed after the 0.23.x series. `0.23.x` receives no security fixes — pin it only until a dedicated zkp package ships ([SECURITY.md][security]). If your old code imported `zkp`, `zkp_bindings`, `ZKP`, or `libsecp256k1_zkp`, those modules are gone from current releases: pin `exact: "0.23.2"` (the last 0.23.x release) and declare `traits: ["zkp"]` — the trait still exists there and compiles those modules under `swift build`.
 
-Xcode compiles every optional module regardless of traits, so a missing trait bites only `swift build` (see Troubleshooting). The full trait list is in <doc:GettingStarted>.
+Xcode source builds follow the same trait selection as command-line builds, except for the bounded Swift 6.2 default-module fallback described in <doc:GettingStarted>. In particular, `UInt256` no longer appears in Xcode merely because Xcode is performing the build: enable `uint256` when your code uses it. Choosing traits directly in an Xcode app project requires Xcode 26.4; on earlier versions, use a small local wrapper package that declares them. The manually distributed XCFramework is different — its fixed binary interface already includes `UInt256` and cannot be trait-selected. The full trait list is in <doc:GettingStarted>.
 
 ### Step 2 — Rename the import and type prefixes
 
@@ -199,7 +199,7 @@ Boilertalk's `secp256k1.swift` was published through CocoaPods historically; reg
 
 **Two packages both vend `secp256k1`.** If your graph pulls in both Boilertalk's `secp256k1` and a pre-rename GigaBitcoin `secp256k1`, the module names collide. Completing the move to `P256K` resolves the clash, because the maintained module no longer uses the `secp256k1` name.
 
-**Optional modules or types missing under `swift build`.** ElligatorSwift and `UInt256` are gated behind non-default package traits. Enable the matching trait — `ellswift` or `uint256` — in your dependency (Step 1). Because Xcode ignores trait conditions and compiles them anyway, this fails only on the command line: a build that works in Xcode but breaks under `swift build` is almost always a missing trait.
+**Optional modules or types missing.** ElligatorSwift and `UInt256` are gated behind non-default package traits. Enable the matching trait — `ellswift` or `uint256` — in your dependency (Step 1). The rule is the same in Xcode and command-line source builds; older releases could expose `UInt256` in Xcode even without the trait, but that accidental leak is closed.
 
 **Resolution fails on an unknown trait named `zkp`.** The `zkp` bundle trait was removed with the `ZKP` and `libsecp256k1_zkp` products after the 0.23.x series — delete it from `traits:` in your dependency. If you use the zkp-only modules, pin `exact: "0.23.2"` (the last 0.23.x release) and keep `traits: ["zkp"]` — the trait still exists there and compiles those modules under `swift build`. `0.23.x` receives no security fixes — pin it only until a dedicated zkp package ships ([SECURITY.md][security]).
 

@@ -20,7 +20,7 @@ import Testing
 /// A plain `import` (not `@testable`) keeps that proof honest: the recipes
 /// must compile as consumer code.
 struct DocRecipeTests {
-    #if Xcode || ENABLE_MODULE_SCHNORRSIG
+    #if ENABLE_MODULE_SCHNORRSIG
         /// Mirrors `SigningFixedSizeMessages`: hash → `signature(message:)` →
         /// `xonly.isValid` — plus the 32-byte gate the article documents.
         @Test("Recipe: fixed-32-byte Schnorr sign and verify")
@@ -47,7 +47,7 @@ struct DocRecipeTests {
         }
     #endif
 
-    #if Xcode || ENABLE_MODULE_ECDH
+    #if ENABLE_MODULE_ECDH
         /// Mirrors `DerivingKeysFromSharedSecrets` step 1: both parties derive
         /// the identical compressed point, and slicing the prefix byte yields
         /// the bare 32-byte shared x — from the uncompressed layout too.

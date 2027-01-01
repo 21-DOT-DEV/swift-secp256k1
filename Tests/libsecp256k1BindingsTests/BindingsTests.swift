@@ -73,24 +73,26 @@ struct BindingsTestSuite {
         #expect(expectedPublicKey == publicKey, "Generated public key does not match expected public key.")
     }
 
-    /// ECDH Test
-    @Test("ECDH Binding Test")
-    func ecdhBindings() throws {
-        // Initialize context
-        let context = try #require(secp256k1_context_create(UInt32(SECP256K1_CONTEXT_SIGN | SECP256K1_CONTEXT_VERIFY)))
+    #if ENABLE_MODULE_ECDH
+        /// ECDH Test
+        @Test("ECDH Binding Test")
+        func ecdhBindings() throws {
+            // Initialize context
+            let context = try #require(secp256k1_context_create(UInt32(SECP256K1_CONTEXT_SIGN | SECP256K1_CONTEXT_VERIFY)))
 
-        // Destroy context after execution
-        defer { secp256k1_context_destroy(context) }
+            // Destroy context after execution
+            defer { secp256k1_context_destroy(context) }
 
-        var point = secp256k1_pubkey()
-        var res = [UInt8](repeating: 0, count: 32)
-        var s_one = [UInt8](repeating: 0, count: 32)
+            var point = secp256k1_pubkey()
+            var res = [UInt8](repeating: 0, count: 32)
+            var s_one = [UInt8](repeating: 0, count: 32)
 
-        s_one[31] = 1
+            s_one[31] = 1
 
-        #expect(secp256k1_ec_pubkey_create(context, &point, s_one) == 1, "Public key creation failed.")
-        #expect(secp256k1_ecdh(context, &res, &point, s_one, nil, nil) == 1, "ECDH computation failed.")
-    }
+            #expect(secp256k1_ec_pubkey_create(context, &point, s_one) == 1, "Public key creation failed.")
+            #expect(secp256k1_ecdh(context, &res, &point, s_one, nil, nil) == 1, "ECDH computation failed.")
+        }
+    #endif
 
     /// Extra Keys Bindings Test
     @Test("Extra Keys Bindings Test")
@@ -111,25 +113,27 @@ struct BindingsTestSuite {
         #expect(secp256k1_xonly_pubkey_from_pubkey(context, &xOnlyPubKey, &pk_parity, &pubKey) == 1, "Failed to convert public key to xonly format.")
     }
 
-    /// Recovery Bindings Test
-    @Test("Recovery Bindings Test")
-    func recoveryBindings() throws {
-        // Initialize context
-        let context = try #require(secp256k1_context_create(UInt32(SECP256K1_CONTEXT_SIGN | SECP256K1_CONTEXT_VERIFY)))
+    #if ENABLE_MODULE_RECOVERY
+        /// Recovery Bindings Test
+        @Test("Recovery Bindings Test")
+        func recoveryBindings() throws {
+            // Initialize context
+            let context = try #require(secp256k1_context_create(UInt32(SECP256K1_CONTEXT_SIGN | SECP256K1_CONTEXT_VERIFY)))
 
-        // Destroy context after execution
-        defer { secp256k1_context_destroy(context) }
+            // Destroy context after execution
+            defer { secp256k1_context_destroy(context) }
 
-        var pubKey = secp256k1_pubkey()
-        var recsig = secp256k1_ecdsa_recoverable_signature()
-        var message = [UInt8](repeating: 0, count: 32)
+            var pubKey = secp256k1_pubkey()
+            var recsig = secp256k1_ecdsa_recoverable_signature()
+            var message = [UInt8](repeating: 0, count: 32)
 
-        let privateKey = try "14E4A74438858920D8A35FB2D88677580B6A2EE9BE4E711AE34EC6B396D87B5C".bytes
+            let privateKey = try "14E4A74438858920D8A35FB2D88677580B6A2EE9BE4E711AE34EC6B396D87B5C".bytes
 
-        #expect(secp256k1_ec_seckey_verify(context, privateKey) == 1, "Failed to verify private key.")
-        #expect(secp256k1_ec_pubkey_create(context, &pubKey, privateKey) == 1, "Failed to create public key from private key.")
-        #expect(secp256k1_ecdsa_sign_recoverable(context, &recsig, &message, privateKey, nil, nil) == 1, "Failed to sign message with private key.")
-    }
+            #expect(secp256k1_ec_seckey_verify(context, privateKey) == 1, "Failed to verify private key.")
+            #expect(secp256k1_ec_pubkey_create(context, &pubKey, privateKey) == 1, "Failed to create public key from private key.")
+            #expect(secp256k1_ecdsa_sign_recoverable(context, &recsig, &message, privateKey, nil, nil) == 1, "Failed to sign message with private key.")
+        }
+    #endif
 
     /// Schnorr Bindings Test
     @Test("Schnorr Bindings Test")
@@ -155,27 +159,29 @@ struct BindingsTestSuite {
         #expect(String(bytes: xpubKeyBytes) == expectedXPubKey, "Generated xonly public key does not match expected xonly public key.")
     }
 
-    /// Key Agreement Hash Function Test
-    @Test("Key Agreement Hash Function Test")
-    func keyAgreementHashFunction() throws {
-        let context = P256K.Context.rawRepresentation
-        let privateKey1 = try P256K.KeyAgreement.PrivateKey()
-        let privateKey2 = try P256K.KeyAgreement.PrivateKey()
+    #if ENABLE_MODULE_ECDH
+        /// Key Agreement Hash Function Test
+        @Test("Key Agreement Hash Function Test")
+        func keyAgreementHashFunction() throws {
+            let context = P256K.Context.rawRepresentation
+            let privateKey1 = try P256K.KeyAgreement.PrivateKey()
+            let privateKey2 = try P256K.KeyAgreement.PrivateKey()
 
-        var pub = secp256k1_pubkey()
-        let sharedSecret1 = privateKey1.sharedSecretFromKeyAgreement(with: privateKey2.publicKey)
-        var sharedSecret2 = [UInt8](repeating: 0, count: 32)
+            var pub = secp256k1_pubkey()
+            let sharedSecret1 = privateKey1.sharedSecretFromKeyAgreement(with: privateKey2.publicKey)
+            var sharedSecret2 = [UInt8](repeating: 0, count: 32)
 
-        #expect(secp256k1_ec_pubkey_parse(context, &pub, privateKey1.publicKey.bytes, privateKey1.publicKey.bytes.count) == 1, "Failed to parse public key.")
-        let ecdhResult = privateKey2.baseKey.key.withUnsafeBytePointer { keyPtr in
-            secp256k1_ecdh(context, &sharedSecret2, &pub, keyPtr, nil, nil)
+            #expect(secp256k1_ec_pubkey_parse(context, &pub, privateKey1.publicKey.bytes, privateKey1.publicKey.bytes.count) == 1, "Failed to parse public key.")
+            let ecdhResult = privateKey2.baseKey.key.withUnsafeBytePointer { keyPtr in
+                secp256k1_ecdh(context, &sharedSecret2, &pub, keyPtr, nil, nil)
+            }
+            #expect(ecdhResult == 1, "Failed to compute ECDH shared secret.")
+
+            let symmerticKey = SHA256.hash(data: sharedSecret1.byteArray)
+
+            #expect(symmerticKey.byteArray == sharedSecret2, "Shared secrets do not match.")
         }
-        #expect(ecdhResult == 1, "Failed to compute ECDH shared secret.")
-
-        let symmerticKey = SHA256.hash(data: sharedSecret1.byteArray)
-
-        #expect(symmerticKey.byteArray == sharedSecret2, "Shared secrets do not match.")
-    }
+    #endif
 
     /// Pubkey Combine Bindings Test
     @Test("Pubkey Combine Bindings Test")
@@ -198,12 +204,18 @@ struct BindingsTestSuite {
         #expect(secp256k1_ec_pubkey_parse(context, &cPubKey1, publicKeyBytes1, pubKeyLen) == 1, "Failed to parse the first public key.")
         #expect(secp256k1_ec_pubkey_parse(context, &cPubKey2, publicKeyBytes2, pubKeyLen) == 1, "Failed to parse the second public key.")
 
-        let pubKeys: [UnsafePointer<secp256k1_pubkey>?] = [UnsafePointer(&cPubKey1), UnsafePointer(&cPubKey2)]
         var combinedKey = secp256k1_pubkey()
         var combinedKeyBytes = [UInt8](repeating: 0, count: pubKeyLen)
 
         // Combine the two public keys
-        #expect(secp256k1_ec_pubkey_combine(context, &combinedKey, pubKeys, 2) == 1, "Failed to combine public keys.")
+        let combineResult = withUnsafePointer(to: &cPubKey1) { cPubKey1Pointer in
+            withUnsafePointer(to: &cPubKey2) { cPubKey2Pointer in
+                let pubKeys: [UnsafePointer<secp256k1_pubkey>?] = [cPubKey1Pointer, cPubKey2Pointer]
+                return secp256k1_ec_pubkey_combine(context, &combinedKey, pubKeys, 2)
+            }
+        }
+
+        #expect(combineResult == 1, "Failed to combine public keys.")
         #expect(secp256k1_ec_pubkey_serialize(context, &combinedKeyBytes, &pubKeyLen, &combinedKey, P256K.Format.compressed.rawValue) == 1, "Failed to serialize the combined public key.")
 
         // Define the expected combined key

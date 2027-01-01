@@ -26,6 +26,23 @@ let moduleDefines: [(trait: String, define: String)] = [
     ("uint256", "ENABLE_UINT256")
 ]
 
+// Default module traits made unconditional on Swift 6.2 releases before 6.2.4.
+//
+// Xcode 26.0 through 26.2 can resolve the package in an `.xcodeproj` without
+// enabling its default traits, leaving the C and Swift targets with no module
+// defines at all. The package manifest cannot detect an `.xcodeproj` consumer,
+// so those compilers keep the four default modules unconditional everywhere:
+// narrowed trait selection becomes inert but the default build links. The
+// compiler boundary is host-independent by design: non-Xcode consumers in the
+// same window see one consistent, widened but linkable module set; the cost
+// is that they also lose narrowing there. Xcode 26.3 (Swift 6.2.4) and newer
+// evaluate the trait conditions correctly.
+#if compiler(>=6.2) && compiler(<6.2.4)
+    let unconditionalModuleTraits: Set<String> = ["ecdh", "musig", "recovery", "schnorrsig"]
+#else
+    let unconditionalModuleTraits: Set<String> = []
+#endif
+
 let package = Package(
     name: "swift-secp256k1",
     products: [
@@ -126,7 +143,9 @@ extension PackageDescription.CSetting {
 
     /// Trait-conditional settings for secp256k1 modules.
     static let moduleSettings: [Self] = moduleDefines.map {
-        .define($0.define, .when(traits: [$0.trait]))
+        unconditionalModuleTraits.contains($0.trait)
+            ? .define($0.define)
+            : .define($0.define, .when(traits: [$0.trait]))
     }
 }
 
@@ -139,10 +158,13 @@ extension PackageDescription.SwiftSetting {
 
     /// Trait-conditional settings for secp256k1 modules.
     ///
-    /// - Note: Xcode does not resolve `.when(traits:)` conditions for Swift settings,
-    ///   so Swift source files use `#if Xcode || ENABLE_MODULE_*` guards as a workaround.
-    ///   Xcode automatically defines `Xcode` in all Swift compilations.
+    /// These uppercase defines are the same module contract the C target
+    /// receives (ADR 0011). They are the sole compilation-condition vocabulary
+    /// for module selection in source and test guards; neither the toolchain's
+    /// `Xcode` condition nor lowercase automatic trait names may select module API.
     static let moduleSettings: [Self] = moduleDefines.map {
-        .define($0.define, .when(traits: [$0.trait]))
+        unconditionalModuleTraits.contains($0.trait)
+            ? .define($0.define)
+            : .define($0.define, .when(traits: [$0.trait]))
     }
 }

@@ -8,10 +8,10 @@
 //  See the accompanying file LICENSE for information
 //
 
-public import Foundation
-import libsecp256k1
+#if ENABLE_MODULE_ECDH
 
-#if Xcode || ENABLE_MODULE_ECDH
+    public import Foundation
+    import libsecp256k1
 
     // MARK: - secp256k1 + KeyAgreement
 

@@ -51,21 +51,21 @@ extension P256K.Signing.ECDSASignature: CopyableBytes {}
 // (`ENABLE_MODULE_*`) as the types themselves — dependency builds that opt out
 // of a module's trait (e.g. `Projects/`'s `traits: ["uint256"]`) compile the
 // type's sources out entirely.
-#if Xcode || ENABLE_MODULE_RECOVERY
+#if ENABLE_MODULE_RECOVERY
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     extension P256K.Recovery.ECDSASignature: CopyableBytes {}
 #endif
 
-#if Xcode || ENABLE_MODULE_SCHNORRSIG
+#if ENABLE_MODULE_SCHNORRSIG
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     extension P256K.Schnorr.SchnorrSignature: CopyableBytes {}
+#endif
+
+#if ENABLE_MODULE_MUSIG
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     extension P256K.Schnorr.Nonce: CopyableBytes {}
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     extension P256K.Schnorr.PartialSignature: CopyableBytes {}
-#endif
-
-#if Xcode || ENABLE_MODULE_MUSIG
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     extension P256K.MuSig.Nonce: CopyableBytes {}
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)

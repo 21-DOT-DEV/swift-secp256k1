@@ -11,7 +11,7 @@
 // `FixedWidthInteger` + `UnsignedInteger` conformance for `UInt256`. Operator docs
 // inherit from the Swift standard library; see `UInt256` for the two-limb contract.
 
-#if Xcode || ENABLE_UINT256
+#if ENABLE_UINT256
 
     // MARK: - FixedWidthInteger
 

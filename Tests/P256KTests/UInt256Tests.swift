@@ -27,7 +27,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#if Xcode || ENABLE_UINT256
+#if ENABLE_UINT256
 
     @testable import P256K
     import XCTest

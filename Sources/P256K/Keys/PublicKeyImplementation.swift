@@ -240,7 +240,7 @@ import libsecp256k1
         self.bytes = yCoord + xonlyKey.bytes
     }
 
-    #if Xcode || ENABLE_MODULE_RECOVERY
+    #if ENABLE_MODULE_RECOVERY
         /// Backing initialization that sets the public key from a digest and recoverable signature.
         /// - Parameters:
         ///   - digest: The digest that was signed; normalized to the 32-byte `msg32`

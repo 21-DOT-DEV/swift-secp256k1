@@ -276,7 +276,7 @@ public extension P256K.Signing {
             return baseKey
         }
 
-        #if Xcode || ENABLE_UINT256
+        #if ENABLE_UINT256
             /// Creates a secp256k1 private key for signing from a `UInt256` constant.
             ///
             /// - Parameter staticInt: A `UInt256` value whose raw bytes form the 32-byte private key scalar.

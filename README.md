@@ -56,6 +56,8 @@ CocoaPods user? CocoaPods distribution ended at `0.25.1`; follow [Migrating from
 
 This package uses [SE-0450 Package Traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md) (Swift 6.1+) for module selection. The defaults — `ecdh`, `musig`, `recovery`, `schnorrsig` — cover most use cases. To opt into other modules (`ellswift`, `uint256`), see [Choosing modules with package traits](https://docs.21.dev/documentation/p256k/gettingstarted#Choosing-modules-with-package-traits) in Getting Started.
 
+Trait selections declared in a `Package.swift` dependency are honored across the supported toolchains. Choosing traits directly in an Xcode app project requires Xcode 26.4's Package Dependencies UI; on earlier Xcode versions, use a small local wrapper package that declares the desired traits. One bounded compatibility exception remains: Xcode 26.0–26.2 can drop default traits for direct app-project dependencies, so Swift 6.2.0–6.2.3 builds compile the four default modules unconditionally. Narrowing those four modules is inert on that compiler range; Swift 6.2.4 and newer narrow them normally.
+
 ## Lookup Table Profiles
 
 The underlying C library precomputes read-only multiplication tables that trade binary size against cryptographic operation speed. Three curated configurations — table *profiles* — are supported:
@@ -70,7 +72,7 @@ Speed figures are medians measured with upstream libsecp256k1's own `bench` bina
 
 The default changed in this release: consumers previously carried roughly **1 MiB** of tables. Key formats, signature formats, and the API are identical across profiles — only binary size and operation speed differ.
 
-To opt into a profile, add one trait name to the dependency **while keeping `.defaults`** — a trait set *replaces* the default traits rather than adding to them, and dropping `.defaults` omits the `ecdh`/`musig`/`recovery`/`schnorrsig` modules from the C build — on Swift 6.4+ toolchains the failure surfaces as undefined-symbol link errors rather than a compile error (on 6.1–6.3 command-line builds the missing modules surface as compile errors in your code instead):
+To opt into a profile, add one trait name to the dependency **while keeping `.defaults`** — a trait set *replaces* the default traits rather than adding to them. Dropping `.defaults` omits the `ecdh`/`musig`/`recovery`/`schnorrsig` modules. Except under the bounded Swift 6.2.0–6.2.3 fallback described above, code that still references their Swift API then fails at compile time because the Swift and C module selections are kept in lockstep:
 
 ```swift
 .package(

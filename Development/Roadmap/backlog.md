@@ -1,7 +1,7 @@
 # Backlog: Future Consideration
 
 **Purpose**: Items deferred for future consideration, not currently scheduled as phases  
-**Last Updated**: 2026-12-05
+**Last Updated**: 2026-12-26
 
 > Items with strong downstream demand were **promoted to first-class phases** (see [roadmap](README.md)): adaptor signatures & MuSig2-L2 (Phase 6), HD-wallet / BIP-32 serialization (Phase 7), Cashu BDHKE + DLEQ (Phase 8), Silent Payments & ellswift (Phase 10), FROST & half-aggregation (Phase 11). General-purpose crypto (ChaCha20, AES, scrypt, SHA-3) is **sourced from swift-openssl** per the Package Separation section — not a backlog item.
 
@@ -33,13 +33,25 @@
 
 ## Tooling: benchmark package trait/linker behavior under Swift 6.4
 
-**Status**: Deferred — discovered during the 2026-12-05 same-machine benchmark reproduction; requires a focused toolchain audit
+**Status**: Done — spec 010 / ADR 0011; verified 2026-12-25
 
-**Priority**: Medium — the benchmark package cannot currently be reproduced locally with the Xcode 27 / Swift 6.4 toolchain generation, even though that is the generation now installed for other project verification work
+**Priority**: Medium — closed; regression coverage lives in `Scripts/verify-trait-module-contract.sh`
 
-**Notes**: Evidence, not inference: with Xcode 27.2 / Swift 6.4.2, `swift package --allow-writing-to-package-directory benchmark baseline update …` in `Projects/` failed while linking `UInt256Benchmarks` with missing MuSig and Schnorr C symbols; the same worktrees built and ran under Xcode 26.6 / Swift 6.3.3. This matches the root `AGENTS.md` warning that Swift 6.4 command-line builds define the `Xcode` compilation condition, causing `#if Xcode || ENABLE_MODULE_*` source guards to compile module code regardless of the selected package traits; `Projects/Package.swift` enables only the `uint256` trait, so Swift code for trait-gated modules can be compiled without the matching trait-gated C configuration and fail at link time. **Suggested fix**: audit the benchmark package and trait guard design together rather than papering over one missing symbol. Candidate resolutions include enabling the complete trait set the Swift 6.4 compilation-condition behavior now compiles, narrowing the benchmark target's imports and compiled surface, or revising the `Xcode` workaround now that its meaning changed in Swift 6.4. Choose only after checking the minimum supported toolchain and the CI matrix; do not edit vendored C sources.
+**Notes**: The 2026-12-05 reproduction was accurate: with Xcode 27.2 / Swift 6.4.2, the benchmark package linked Swift wrappers for MuSig and Schnorr without their trait-selected C objects because Swift 6.4 command-line builds define the `Xcode` compilation condition and the old guards treated it as a full-feature fallback. The chosen repair is the contract-level one: `Xcode` no longer participates in module guards, the uppercase `ENABLE_*` flags select the same modules in C and Swift, and `Projects/Package.swift` keeps its narrow `traits: ["uint256"]` dependency because the benchmark exercises only that pure-Swift arithmetic surface. **Local verification**: the full `swift package benchmark --no-progress` run built and executed all seven UInt256 benchmarks (`add`, `addMod`, `dividingFullWidth`, `mul`, `mulMod`, `multipliedFullWidth`, `sub`) under both Xcode 26.6 / Swift 6.3.3 and Xcode 27.3 / Swift 6.4.4. The behavior is documented in `Projects/README.md` → “Benchmarks”.
 
-**Acceptance**: `swift package benchmark` builds and runs under a documented current Xcode 27 / Swift 6.4-generation toolchain as well as the Swift 6.3-generation toolchain used for the 2026-12-05 reproduction; the enabled package traits match the benchmark target's actual compiled surface; the chosen behavior is documented in `Projects/README.md` or the relevant AGENTS file.
+**Acceptance**: Met — `swift package benchmark` builds and runs on the documented Swift 6.3- and 6.4-generation toolchains; the enabled package traits match the benchmark target's compiled surface; the trait contract and benchmark behavior are documented in `Projects/README.md` and ADR 0011.
+
+---
+
+## Tooling: DocC generation matrix across Xcode 26 and 27
+
+**Status**: Deferred — split from spec 010 on 2026-12-26
+
+**Priority**: Medium — release documentation remains green on the pinned Xcode 26.4 workflow, but the unexplained Xcode 27 failure can block a future documentation-toolchain upgrade
+
+**Notes**: During spec 010 verification, `swift package generate-documentation --target P256K --analyze --warnings-as-errors` — the command that builds the API documentation archive for the `P256K` Swift library target — failed in the original local repository on Xcode 27.3. SwiftPM tried to inventory the `libsecp256k1` C cryptography target with clang `-extract-api`, and the synthetic input combined mutually exclusive private implementation headers, including both native and structured 128-bit integer implementations. Byte-identical temporary copies and fresh clones passed on the same Xcode 27.3 toolchain; moving the original repository's 12 GB `.build` build-products directory aside and building fresh did not fix the original copy. The evidence therefore does not establish either a product-source regression or a general Xcode 27 regression. `docc-release.yml` — the workflow that builds release documentation — still succeeds on GitHub Actions with Xcode 26.4. **Suggested fix**: handle this as a focused spec or infrastructure pull request. Compare the original repository and a byte-identical temporary copy across Xcode 26.4, 26.6, and 27.3, with build caches and package caches controlled; compare complete `-extract-api` command lines and header input lists before changing any source.
+
+**Acceptance**: The matrix identifies whether the failure follows the Xcode version, repository metadata, path-specific cache state, or package caches; `docc-release.yml` either remains pinned with a written reason or upgrades with passing evidence; no vendored C source or multiplication-table workaround is introduced.
 
 ---
 

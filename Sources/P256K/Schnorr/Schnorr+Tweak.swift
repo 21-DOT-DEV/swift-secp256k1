@@ -8,10 +8,11 @@
 //  See the accompanying file LICENSE for information
 //
 
-import Foundation
-import libsecp256k1
+#if ENABLE_MODULE_SCHNORRSIG
 
-#if Xcode || ENABLE_MODULE_SCHNORRSIG
+    import Foundation
+    import libsecp256k1
+
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     public extension P256K.Schnorr.PrivateKey {
         /// Creates a new ``P256K/Schnorr/PrivateKey`` by applying a BIP-341 Taproot x-only

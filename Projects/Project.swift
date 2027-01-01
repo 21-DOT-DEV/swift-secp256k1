@@ -8,6 +8,15 @@ let deploymentTargets = ProjectDescription.DeploymentTargets.multiplatform(
     visionOS: "2.0"
 )
 
+let frameworkModuleConditions = [
+    "$(inherited)",
+    "ENABLE_MODULE_ECDH",
+    "ENABLE_MODULE_MUSIG",
+    "ENABLE_MODULE_RECOVERY",
+    "ENABLE_MODULE_SCHNORRSIG",
+    "ENABLE_UINT256"
+].joined(separator: " ")
+
 let project = Project(
     name: "XCFramework",
     packages: [
@@ -33,7 +42,7 @@ let project = Project(
             ],
             settings: .settings(
                 base: [
-                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) Xcode",
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string(frameworkModuleConditions),
                     "BUILD_LIBRARY_FOR_DISTRIBUTION": "YES",
                     "MACOSX_DEPLOYMENT_TARGET": "13.0"
                 ],
@@ -55,6 +64,9 @@ let project = Project(
             sources: ["Sources/P256KTests/**"],
             dependencies: [.target(name: "P256K")],
             settings: .settings(
+                base: [
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string(frameworkModuleConditions)
+                ],
                 configurations: [
                     .debug(name: "Debug", xcconfig: "Resources/P256KTests/Debug.xcconfig"),
                     .release(name: "Release", xcconfig: "Resources/P256KTests/Release.xcconfig")
@@ -73,6 +85,9 @@ let project = Project(
                 .package(product: "libsecp256k1")
             ],
             settings: .settings(
+                base: [
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string(frameworkModuleConditions)
+                ],
                 configurations: [
                     .debug(name: "Debug", xcconfig: "Resources/BindingsTests/Debug.xcconfig"),
                     .release(name: "Release", xcconfig: "Resources/BindingsTests/Release.xcconfig")

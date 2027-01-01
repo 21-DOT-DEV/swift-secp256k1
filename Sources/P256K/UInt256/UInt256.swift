@@ -8,7 +8,7 @@
 //  See the accompanying file LICENSE for information
 //
 
-#if Xcode || ENABLE_UINT256
+#if ENABLE_UINT256
 
     /// A 256-bit unsigned integer backed by two `UInt128` limbs, conforming to
     /// `FixedWidthInteger`, `BinaryInteger`, and `UnsignedInteger`; used for 256-bit field
@@ -33,8 +33,10 @@
     /// > leakage matters. For secret scalar arithmetic, use the upstream libsecp256k1 APIs
     /// > that operate on `secp256k1_scalar` / `secp256k1_fe` in constant time.
     ///
-    /// The type is gated behind the `UInt256` trait (or `Xcode` build), requiring Swift 6.1
-    /// with Swift's native `UInt128` type (macOS 15, iOS 18, etc.).
+    /// The type is gated behind the `uint256` package trait in source builds, requiring
+    /// Swift 6.1 with Swift's native `UInt128` type (macOS 15, iOS 18, etc.). The
+    /// manually distributed `P256K.xcframework` includes it as part of that binary's
+    /// fixed interface.
     @available(macOS 15.0, iOS 18.0, macCatalyst 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
     @frozen
     public struct UInt256 {
